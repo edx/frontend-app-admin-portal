@@ -125,6 +125,7 @@ describe('useBudgetRedemptions', () => {
         ordering: '-enrollment_date', // default sort order
         search: mockOfferEnrollments[0].user_email,
         subsidyAccessPolicyUuid: budgetId,
+        includeSplitFunding: true,
       };
       await waitFor(() => expect(SubsidyApiService.fetchCustomerTransactions).toHaveBeenCalledWith(
         subsidyUuid,

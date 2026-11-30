@@ -90,7 +90,7 @@ const useBudgetRedemptions = (
         if (shouldFetchSubsidyTransactions) {
           const response = await SubsidyApiService.fetchCustomerTransactions(
             subsidyAccessPolicy?.subsidyUuid,
-            options,
+            { ...options, includeSplitFunding: true },
           );
           data = camelCaseObject(response.data);
           transformedTableResults = transformUtilizationTableSubsidyTransactionResults(data.results);
