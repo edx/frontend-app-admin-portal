@@ -4,6 +4,7 @@ import { v4 as uuidv4 } from 'uuid';
 
 import useBudgetRedemptions from '../useBudgetRedemptions';
 import useSubsidyAccessPolicy from '../useSubsidyAccessPolicy';
+import useIsMultiPlanFundingEnabled from '../useIsMultiPlanFundingEnabled';
 import EnterpriseDataApiService from '../../../../../data/services/EnterpriseDataApiService';
 import SubsidyApiService from '../../../../../data/services/EnterpriseSubsidyApiService';
 import { queryClient } from '../../../../test/testUtils';
@@ -54,6 +55,7 @@ const mockEnterpriseOffer = {
 };
 
 jest.mock('../useSubsidyAccessPolicy');
+jest.mock('../useIsMultiPlanFundingEnabled');
 jest.mock('../../../../../data/services/EnterpriseDataApiService');
 jest.mock('../../../../../data/services/EnterpriseSubsidyApiService');
 
@@ -64,6 +66,7 @@ const wrapper = ({ children }) => (
 describe('useBudgetRedemptions', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    useIsMultiPlanFundingEnabled.mockReturnValue(false);
   });
 
   it.each([
@@ -125,7 +128,6 @@ describe('useBudgetRedemptions', () => {
         ordering: '-enrollment_date', // default sort order
         search: mockOfferEnrollments[0].user_email,
         subsidyAccessPolicyUuid: budgetId,
-        includeSplitFunding: true,
       };
       await waitFor(() => expect(SubsidyApiService.fetchCustomerTransactions).toHaveBeenCalledWith(
         subsidyUuid,
@@ -151,5 +153,56 @@ describe('useBudgetRedemptions', () => {
     expect(result.current.budgetRedemptions.pageCount).toBeGreaterThan(0);
     expect(result.current.budgetRedemptions.results.length).toBeGreaterThan(0);
     expect(result.current.fetchBudgetRedemptions).toEqual(expect.any(Function));
+  });
+
+  it('sends includeSplitFunding when multi-plan funding flag is on', async () => {
+    useIsMultiPlanFundingEnabled.mockReturnValue(true);
+    SubsidyApiService.fetchCustomerTransactions.mockResolvedValueOnce({ data: mockSubsidyTransactionResponse });
+    useSubsidyAccessPolicy.mockReturnValue({ data: { subsidyUuid } });
+
+    const budgetId = 'test-budget-id';
+    const { result } = renderHook(
+      () => useBudgetRedemptions(TEST_ENTERPRISE_UUID, undefined, budgetId),
+      { wrapper },
+    );
+
+    act(() => {
+      result.current.fetchBudgetRedemptions({
+        pageIndex: 0,
+        pageSize: 20,
+        sortBy: [],
+        filters: [],
+      });
+    });
+
+    await waitFor(() => expect(SubsidyApiService.fetchCustomerTransactions).toHaveBeenCalledWith(
+      subsidyUuid,
+      expect.objectContaining({ includeSplitFunding: true }),
+    ));
+  });
+
+  it('omits includeSplitFunding when multi-plan funding flag is off', async () => {
+    useIsMultiPlanFundingEnabled.mockReturnValue(false);
+    SubsidyApiService.fetchCustomerTransactions.mockResolvedValueOnce({ data: mockSubsidyTransactionResponse });
+    useSubsidyAccessPolicy.mockReturnValue({ data: { subsidyUuid } });
+
+    const budgetId = 'test-budget-id';
+    const { result } = renderHook(
+      () => useBudgetRedemptions(TEST_ENTERPRISE_UUID, undefined, budgetId),
+      { wrapper },
+    );
+
+    act(() => {
+      result.current.fetchBudgetRedemptions({
+        pageIndex: 0,
+        pageSize: 20,
+        sortBy: [],
+        filters: [],
+      });
+    });
+
+    await waitFor(() => expect(SubsidyApiService.fetchCustomerTransactions).toHaveBeenCalled());
+    const calledOptions = SubsidyApiService.fetchCustomerTransactions.mock.calls[0][1];
+    expect(calledOptions).not.toHaveProperty('includeSplitFunding');
   });
 });

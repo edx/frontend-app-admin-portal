@@ -30,8 +30,12 @@ Every new multi-plan surface must check it.
 
 ## Spent table: "Funded from" column (ENT-12445)
 
-- Data: the Spent table already reads enterprise-subsidy `GET /api/v2/subsidies/<uuid>/admin/transactions/`, which
-  carries a read-only `split_funding` per row (`null` for single-budget rows; KD-13).
+- Data: the Spent table reads enterprise-subsidy `GET /api/v2/subsidies/<uuid>/admin/transactions/`, which
+  carries a read-only `split_funding` per row (`null` for single-budget rows; KD-13). `split_funding` is **opt-in**:
+  enterprise-subsidy only includes it when the request sends `include_split_funding=true`
+  (see [enterprise-subsidy#101](https://github.com/edx/enterprise-subsidy/pull/101)). `useBudgetRedemptions` sends
+  this parameter only when `useIsMultiPlanFundingEnabled()` is true, so there is no extra backend cost when the
+  feature is off.
   `transformUtilizationTableSubsidyTransactionResults` (`data/utils.js`) passes it through as `splitFunding`.
 - `getSplitFundingBreakdown(splitFunding, budgetNamesById)` orders legs by `legOrder`, converts cents to dollars and
   resolves budget names. It returns `null` unless there are at least two legs.
@@ -95,11 +99,22 @@ The flag comes from edx-enterprise, so to see the UI locally either:
 
 The opt-in UI also needs `enable_multi_plan_funding: true` in the enterprise-access customer configuration response.
 
+## Companion PRs
+
+- [edx-enterprise#2750](https://github.com/edx/edx-enterprise/pull/2750) — adds
+  `enterprise_multi_plan_funding_enabled` to `enterprise_features`.
+- [enterprise-access#424](https://github.com/edx/enterprise-access/pull/424) — adds the
+  `enterprise_access.multi_plan_funding` WaffleSwitch, `enable_multi_plan_funding` on the customer configuration,
+  and the `is_multi_plan_enabled` gate helper.
+- [enterprise-subsidy#101](https://github.com/edx/enterprise-subsidy/pull/101) — adds opt-in `split_funding`
+  to the transactions endpoint (returned only when `include_split_funding=true`).
+
 ## Open items
 
-- Backend: add `enterprise_multi_plan_funding_enabled` to `enterprise_features` (edx-enterprise), expose
-  `enable_multi_plan_funding` on the customer configuration API, add `is_multi_plan_eligible` to the policy
-  serializer, and ship the PATCH endpoint.
+- Backend: add `is_multi_plan_eligible` to the policy serializer (ENT-12435) and ship the
+  `PATCH .../multi-plan-funding/` endpoint (ENT-12444).
+- Settings → Multi-plan funding tab depends on the above endpoints; it may need to move to a follow-up PR or
+  sit behind its own flag until they land.
 - Final help article URL per environment (ECS/CS).
 - Design sign-off on tour copy and the deviations listed in the ENT-12457 PR (single settings tab instead of
   Figma's inner "Plans / Multi plan funding" tabs; "Not in Pool" badge; "View details" instead of Figma's
