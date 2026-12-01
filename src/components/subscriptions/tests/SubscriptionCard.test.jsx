@@ -371,6 +371,37 @@ describe('SubscriptionCard', () => {
     });
   });
 
+  it.each([
+    // Trial (ends April 2025).
+    { subscription: trialSubscription, expected: 'Test Company 50 SUBS April 2025 - Essentials Tech & Digital Transformation TRIAL' },
+    // Paid plan on the same Stripe subscription (ends April 2024).
+    {
+      subscription: { ...defaultSubscription, planType: SELF_SERVICE_PAID },
+      expected: 'Test Company 50 SUBS April 2024 - Essentials Tech & Digital Transformation PAID',
+    },
+  ])('with ENABLE_SSP_PAID_RENEWAL on, titles the card with the plan\'s own end month and type: $expected', ({
+    subscription, expected,
+  }) => {
+    features.ENABLE_SSP_PAID_RENEWAL = true;
+    useSubscription.mockReturnValue({
+      data: {
+        licenseCount: 50,
+        // Shared by every plan on the subscription, so it must not drive the title.
+        currentPeriodEnd: 1783051200, // July 1, 2026 (UTC)
+        academyName: 'Tech & Digital Transformation',
+        status: 'trialing',
+      },
+    });
+    renderWithRouter(
+      <SubscriptionCardWrapper
+        {...defaultProps}
+        subscription={subscription}
+        stripeInfoByUuid={{ [subscription.uuid]: mockStripeInfoActive }}
+      />,
+    );
+    expect(screen.getByText(expected)).toBeInTheDocument();
+  });
+
   it('renders the composed title with academy name when billing subscription data is present', () => {
     useSubscription.mockReturnValue({
       data: {

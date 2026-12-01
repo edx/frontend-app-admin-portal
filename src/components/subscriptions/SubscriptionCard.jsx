@@ -16,7 +16,7 @@ import {
 import { SubscriptionContext } from './SubscriptionData';
 import { ADMINISTER_SUBSCRIPTIONS_TARGETS } from '../ProductTours/AdminOnboardingTours/constants';
 import { makePlural } from '../../utils';
-import { getSubscriptionStatus } from './data/utils';
+import { getSelfServicePlanTitle, getSubscriptionStatus } from './data/utils';
 import { ROUTE_NAMES } from '../EnterpriseApp/data/constants';
 import { useSubscription } from '../billing/data/hooks';
 import { features } from '../../config';
@@ -59,13 +59,19 @@ const SubscriptionCard = ({
     ? new Date(currentPeriodEnd * 1000)
     : new Date(currentPeriodEnd);
   const hasValidPeriodEnd = !Number.isNaN(periodEndDate.getTime());
-  const cardTitle = (isSelfServiceSub && enterpriseName && licenseCount != null && hasValidPeriodEnd && academyName)
+  const legacyTitle = (isSelfServiceSub && enterpriseName && licenseCount != null && hasValidPeriodEnd && academyName)
     ? `${enterpriseName} ${licenseCount} SUBS ${intl.formatDate(periodEndDate, {
       month: 'long',
       year: 'numeric',
       timeZone: 'UTC',
     })} - Essentials ${academyName} ${planType === SELF_SERVICE_TRIAL ? 'TRIAL' : 'PAID'}`
     : title;
+  // Each plan's own end month and type; flag off keeps the shared Stripe period.
+  const cardTitle = features.ENABLE_SSP_PAID_RENEWAL
+    ? getSelfServicePlanTitle({
+      subscription, enterpriseName, licenseCount, academyName, formatDate: intl.formatDate,
+    })
+    : legacyTitle;
 
   let subscriptionUpcomingPrice;
   if (!loadingStripeSummary && invoiceAmountDue != null && currency) {

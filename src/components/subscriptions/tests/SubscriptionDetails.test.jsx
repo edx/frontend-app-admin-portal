@@ -22,6 +22,7 @@ import {
 } from '../buttons/InviteLearnersButton';
 import { accessibilitySettings } from '../../../../tests/accessibility-settings';
 import { useSubscription } from '../../billing/data/hooks';
+import { features } from '../../../config';
 
 jest.mock('../buttons/InviteLearnersButton');
 jest.mock('../../billing/data/hooks');
@@ -297,6 +298,42 @@ describe('SubscriptionDetails', () => {
   });
 
   describe('billing subscription title', () => {
+    describe('with ENABLE_SSP_PAID_RENEWAL on', () => {
+      beforeEach(() => { features.ENABLE_SSP_PAID_RENEWAL = true; });
+      afterEach(() => { features.ENABLE_SSP_PAID_RENEWAL = false; });
+
+      it.each([
+        // Trial plan (ends December 2025).
+        {
+          planType: 'self-service-trial',
+          expected: 'Test Company 50 SUBS December 2025 - Essentials Tech & Digital Transformation TRIAL',
+        },
+        // Paid plan: PAID from the plan's type, even while the shared Stripe status is still trialing.
+        {
+          planType: 'self-service-paid',
+          expected: 'Test Company 50 SUBS December 2025 - Essentials Tech & Digital Transformation PAID',
+        },
+      ])('renders the plan\'s own end month and type in the title: $expected', ({ planType, expected }) => {
+        useSubscription.mockReturnValue({
+          data: {
+            licenseCount: 50,
+            // Shared by every plan on the subscription, so it must not drive the title.
+            currentPeriodEnd: 1783051200, // July 1, 2026 (UTC)
+            academyName: 'Tech & Digital Transformation',
+            status: 'trialing',
+          },
+        });
+        render(
+          <IntlProvider locale="en">
+            <SubscriptionManagementContext detailState={{ ...SUBSCRIPTION_PLAN_ASSIGNED_USER_STATE, planType }}>
+              <SubscriptionDetails {...defaultProps} />
+            </SubscriptionManagementContext>
+          </IntlProvider>,
+        );
+        expect(screen.getByRole('heading', { level: 2, name: expected })).toBeInTheDocument();
+      });
+    });
+
     it('renders the composed title when billing subscription data is present (trial)', () => {
       useSubscription.mockReturnValue({
         data: {
