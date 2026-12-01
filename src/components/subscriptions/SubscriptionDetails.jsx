@@ -16,7 +16,9 @@ import SubscriptionExpirationBanner from './expiration/SubscriptionExpirationBan
 import { MANAGE_LEARNERS_TAB, SELF_SERVICE_TRIAL, SELF_SERVICE_PAID } from './data/constants';
 import { ADMINISTER_SUBSCRIPTIONS_TARGETS } from '../ProductTours/AdminOnboardingTours/constants';
 import ManageSubscriptionButton from './ManageSubscriptionButton';
+import { getSelfServicePlanTitle } from './data/utils';
 import { useSubscription } from '../billing/data/hooks';
+import { features } from '../../config';
 
 const SubscriptionDetails = ({
   enterpriseSlug,
@@ -43,13 +45,19 @@ const SubscriptionDetails = ({
     : new Date(currentPeriodEnd);
   const hasValidPeriodEnd = !Number.isNaN(periodEndDate.getTime());
 
-  const subscriptionTitle = (isSelfServiceSub && licenseCount != null && hasValidPeriodEnd && academyName)
+  const legacySubscriptionTitle = (isSelfServiceSub && licenseCount != null && hasValidPeriodEnd && academyName)
     ? `${enterpriseName} ${licenseCount} SUBS ${intl.formatDate(periodEndDate, {
       month: 'long',
       year: 'numeric',
       timeZone: 'UTC',
     })} - Essentials ${academyName} ${status === 'trialing' ? 'TRIAL' : 'PAID'}`
     : subscription.title;
+  // Each plan's own end month and type; flag off keeps the shared Stripe period and status.
+  const subscriptionTitle = features.ENABLE_SSP_PAID_RENEWAL
+    ? getSelfServicePlanTitle({
+      subscription, enterpriseName, licenseCount, academyName, formatDate: intl.formatDate,
+    })
+    : legacySubscriptionTitle;
 
   const hasLicensesAllocatedOrRevoked = subscription.licenses?.allocated > 0 || subscription.licenses?.revoked > 0;
   const shouldShowInviteLearnersButton = (
