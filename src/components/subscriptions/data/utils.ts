@@ -2,12 +2,13 @@ import dayjs from 'dayjs';
 import { logError } from '@edx/frontend-platform/logging';
 import { camelCaseObject } from '@edx/frontend-platform';
 
+import { features } from '../../../config';
 import EnterpriseAccessApiService from '../../../data/services/EnterpriseAccessApiService';
 import { transformActionToAuditTrailRow } from '../../AuditTrail/data/utils';
 import type { AuditTrailAction, AuditTrailAuthenticatedUser, AuditTrailRow } from '../../AuditTrail/data/types';
 import {
-  ASSIGNED, ACTIVE, CANCELED, ENDED, ENROLLABLE_STATUSES, REVOCABLE_STATUSES,
-  SCHEDULED, SEEN_SUBSCRIPTION_EXPIRATION_MODAL_COOKIE_PREFIX,
+  ASSIGNED, ACTIVE, CANCELED, ENDED, ENROLLABLE_STATUSES, PENDING_CANCELLATION, REVOCABLE_STATUSES,
+  SCHEDULED, SEEN_SUBSCRIPTION_EXPIRATION_MODAL_COOKIE_PREFIX, SELF_SERVICE_PAID, SELF_SERVICE_TRIAL,
 } from './constants';
 
 interface SubscriptionExpiringCookieNameParams {
@@ -20,6 +21,35 @@ export const getSubscriptionExpiringCookieName = ({
 }: SubscriptionExpiringCookieNameParams): string => {
   const cookieName = `${SEEN_SUBSCRIPTION_EXPIRATION_MODAL_COOKIE_PREFIX}${expirationThreshold}-${enterpriseId}`;
   return cookieName;
+};
+
+interface SelfServicePlanTitleParams {
+  subscription: { title: string; planType: string; expirationDate: string };
+  enterpriseName?: string | null;
+  licenseCount?: number | null;
+  academyName?: string | null;
+  formatDate: (date: Date, options: Intl.DateTimeFormatOptions) => string;
+}
+
+/**
+ * Returns the heading for a self-service plan: "[Company] [# licenses] SUBS [Month YYYY] - Essentials [Academy]
+ * TRIAL|PAID", the naming enterprise-access gives renewed plans. The month and year are when this plan ends, and
+ * TRIAL/PAID is this plan's type, so the trial and each paid year get their own heading; the Stripe subscription's
+ * current period and status are shared by all of them. Falls back to the plan's own title when anything is missing.
+ */
+export const getSelfServicePlanTitle = ({
+  subscription, enterpriseName, licenseCount, academyName, formatDate,
+}: SelfServicePlanTitleParams): string => {
+  const { title, planType, expirationDate } = subscription;
+  const planEndDate = new Date(expirationDate);
+  const isSelfServicePlan = [SELF_SERVICE_PAID, SELF_SERVICE_TRIAL].includes(planType);
+  if (!isSelfServicePlan || !enterpriseName || licenseCount == null || !academyName
+    || Number.isNaN(planEndDate.getTime())) {
+    return title;
+  }
+  const planEndMonth = formatDate(planEndDate, { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const planKind = planType === SELF_SERVICE_TRIAL ? 'TRIAL' : 'PAID';
+  return `${enterpriseName} ${licenseCount} SUBS ${planEndMonth} - Essentials ${academyName} ${planKind}`;
 };
 
 export const canRevokeLicense = (licenseStatus: string): boolean => REVOCABLE_STATUSES.includes(licenseStatus);
@@ -35,11 +65,21 @@ interface Subscription {
   [key: string]: any;
 }
 
+/**
+ * Returns the display status of a subscription plan.
+ *
+ * `canceledDate` is when the cancellation takes effect (the period end). Before it, the plan is
+ * Pending Cancellation, or Ended if it already expired (e.g. the trial). With
+ * ENABLE_SSP_PAID_RENEWAL off, any `canceledDate` means Canceled.
+ */
 export const getSubscriptionStatus = (subscription: Subscription, canceledDate?: string | null): string => {
+  const now = dayjs();
   if (canceledDate) {
+    if (features.ENABLE_SSP_PAID_RENEWAL && now.isBefore(canceledDate)) {
+      return now.isAfter(subscription.expirationDate) ? ENDED : PENDING_CANCELLATION;
+    }
     return CANCELED;
   }
-  const now = dayjs();
 
   if (now.isBefore(subscription.startDate)) {
     return SCHEDULED;

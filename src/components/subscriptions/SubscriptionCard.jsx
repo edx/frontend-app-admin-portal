@@ -10,14 +10,16 @@ import { FormattedMessage, getLocale, useIntl } from '@edx/frontend-platform/i18
 
 import classNames from 'classnames';
 import {
-  ACTIVE, CANCELED, FREE_TRIAL_BADGE, SCHEDULED, SELF_SERVICE_PAID, SELF_SERVICE_TRIAL, SUBSCRIPTION_STATUS_BADGE_MAP,
+  ACTIVE, CANCELED, FREE_TRIAL_BADGE, PENDING_CANCELLATION, SCHEDULED, SELF_SERVICE_PAID, SELF_SERVICE_TRIAL,
+  SUBSCRIPTION_STATUS_BADGE_MAP,
 } from './data/constants';
 import { SubscriptionContext } from './SubscriptionData';
 import { ADMINISTER_SUBSCRIPTIONS_TARGETS } from '../ProductTours/AdminOnboardingTours/constants';
 import { makePlural } from '../../utils';
-import { getSubscriptionStatus } from './data/utils';
+import { getSelfServicePlanTitle, getSubscriptionStatus } from './data/utils';
 import { ROUTE_NAMES } from '../EnterpriseApp/data/constants';
 import { useSubscription } from '../billing/data/hooks';
+import { features } from '../../config';
 
 const SubscriptionCard = ({
   enterpriseUuid,
@@ -45,19 +47,31 @@ const SubscriptionCard = ({
   const formattedExpirationDate = dayjs(expirationDate).format('MMMM D, YYYY');
   const formattedCanceledDate = canceledDate ? dayjs(canceledDate).format('MMMM D, YYYY') : null;
   const subscriptionStatus = getSubscriptionStatus(subscription, canceledDate);
+  // Learners keep access until the cancellation date.
+  const isPlanRunning = [ACTIVE, PENDING_CANCELLATION].includes(subscriptionStatus);
+  // Trial "scheduled to end" message; flag off keeps the old condition.
+  const isTrialCancellationScheduled = subscriptionStatus === (
+    features.ENABLE_SSP_PAID_RENEWAL ? PENDING_CANCELLATION : CANCELED
+  );
 
   const isSelfServiceSub = [SELF_SERVICE_PAID, SELF_SERVICE_TRIAL].includes(planType);
   const periodEndDate = typeof currentPeriodEnd === 'number'
     ? new Date(currentPeriodEnd * 1000)
     : new Date(currentPeriodEnd);
   const hasValidPeriodEnd = !Number.isNaN(periodEndDate.getTime());
-  const cardTitle = (isSelfServiceSub && enterpriseName && licenseCount != null && hasValidPeriodEnd && academyName)
+  const legacyTitle = (isSelfServiceSub && enterpriseName && licenseCount != null && hasValidPeriodEnd && academyName)
     ? `${enterpriseName} ${licenseCount} SUBS ${intl.formatDate(periodEndDate, {
       month: 'long',
       year: 'numeric',
       timeZone: 'UTC',
     })} - Essentials ${academyName} ${planType === SELF_SERVICE_TRIAL ? 'TRIAL' : 'PAID'}`
     : title;
+  // Each plan's own end month and type; flag off keeps the shared Stripe period.
+  const cardTitle = features.ENABLE_SSP_PAID_RENEWAL
+    ? getSelfServicePlanTitle({
+      subscription, enterpriseName, licenseCount, academyName, formatDate: intl.formatDate,
+    })
+    : legacyTitle;
 
   let subscriptionUpcomingPrice;
   if (!loadingStripeSummary && invoiceAmountDue != null && currency) {
@@ -136,7 +150,7 @@ const SubscriptionCard = ({
                 />
               </span>
             )}
-            {subscriptionStatus === CANCELED && (
+            {isTrialCancellationScheduled && (
               <span className="d-inline mt-2">
                 <FormattedMessage
                   id="subscriptions.subscriptionCard.canceledTrialDescription"
@@ -159,12 +173,24 @@ const SubscriptionCard = ({
             {formattedStartDate} - {formattedExpirationDate}
           </span>
         )}
+        {planType !== SELF_SERVICE_TRIAL && subscriptionStatus === PENDING_CANCELLATION && (
+          <span className="d-block w-100 mt-2">
+            <FormattedMessage
+              id="subscriptions.subscriptionCard.pendingCancellationDescription"
+              defaultMessage="This plan won't renew. It expires on {boldDate}. After that, your learners' enrollments move to Audit."
+              description="Message shown on a paid subscription plan that the admin has canceled but that is still active until the end of the paid period"
+              values={{
+                boldDate: <span className="font-weight-bold">{formattedCanceledDate}</span>,
+              }}
+            />
+          </span>
+        )}
       </div>
     );
     return (
       <Card.Header
         className={classNames({
-          'pb-1': subscriptionStatus !== ACTIVE,
+          'pb-1': !isPlanRunning,
         })}
         title={cardTitle}
         subtitle={subtitle}
@@ -179,7 +205,7 @@ const SubscriptionCard = ({
   };
 
   const renderCardSection = () => {
-    if (subscriptionStatus !== ACTIVE) {
+    if (!isPlanRunning) {
       return null;
     }
 
@@ -204,7 +230,7 @@ const SubscriptionCard = ({
     <Card
       orientation="horizontal"
       className={classNames('subscription-card', {
-        'pb-4': subscriptionStatus !== ACTIVE,
+        'pb-4': !isPlanRunning,
       })}
     >
       <Card.Body>
