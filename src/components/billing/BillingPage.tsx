@@ -20,6 +20,7 @@ import StripeProvider from './StripeProvider';
 import SubscriptionLifecycle from './SubscriptionLifecycle';
 import TransactionHistory from './TransactionHistory';
 import Hero from '../Hero';
+import { features } from '../../config';
 
 interface BillingPageProps {
   enterpriseId: string;
@@ -74,8 +75,9 @@ const BillingPage = ({ enterpriseId }: BillingPageProps) => {
   // Determine if we're in loading state
   const isLoading = isLoadingSubscription || isLoadingPaymentMethods || isLoadingAddress;
 
-  // Check if subscription is past due
-  const isPastDue = subscription?.status === 'past_due';
+  // Check if subscription is past due. A failed renewal in its grace period is covered by
+  // RenewalPaymentBanner at the top of every page, so this generic alert would only repeat it.
+  const isPastDue = subscription?.status === 'past_due' && !(features.ENABLE_SSP_PAID_RENEWAL && subscription?.renewalPayment);
 
   /**
    * Helper function to check if billing address is empty

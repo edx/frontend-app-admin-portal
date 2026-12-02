@@ -9,6 +9,7 @@ import { renderWithRouter } from '@2uinc/frontend-enterprise-utils';
 import { axe } from 'jest-axe';
 import BillingPage from '../BillingPage';
 import * as hooks from '../data/hooks';
+import { features } from '../../../config';
 import { accessibilitySettings } from '../../../../tests/accessibility-settings';
 
 // Mock all the hooks
@@ -286,6 +287,38 @@ describe('BillingPage', () => {
       renderBillingPage();
 
       expect(screen.queryByText(/Your payment failed/i)).not.toBeInTheDocument();
+    });
+
+    describe('during a renewal grace period', () => {
+      const gracePeriodSubscription = {
+        status: 'past_due',
+        renewalPayment: {
+          state: 'grace_period',
+          renewalDate: 1795885149,
+          gracePeriodEndsAt: 1796489949,
+          paymentMethodId: null,
+        },
+      };
+
+      afterEach(() => { features.ENABLE_SSP_PAID_RENEWAL = false; });
+
+      it('does not display the generic alert, since RenewalPaymentBanner covers it', () => {
+        features.ENABLE_SSP_PAID_RENEWAL = true;
+        setupMocks({ useSubscription: { data: gracePeriodSubscription, isLoading: false } });
+
+        renderBillingPage();
+
+        expect(screen.queryByText(/Your payment failed/i)).not.toBeInTheDocument();
+      });
+
+      it('still displays the generic alert with ENABLE_SSP_PAID_RENEWAL off', () => {
+        features.ENABLE_SSP_PAID_RENEWAL = false;
+        setupMocks({ useSubscription: { data: gracePeriodSubscription, isLoading: false } });
+
+        renderBillingPage();
+
+        expect(screen.getByText(/Your payment failed/i)).toBeInTheDocument();
+      });
     });
   });
 

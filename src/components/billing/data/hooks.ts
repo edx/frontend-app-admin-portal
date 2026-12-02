@@ -43,10 +43,13 @@ export const useBillingAddress = (enterpriseUuid: string) => useQuery({
  * Query hook to fetch all payment methods for an enterprise customer.
  *
  * @param {string} enterpriseUuid - The enterprise customer UUID
+ * @param {object} [options]
+ * @param {boolean} [options.enabled=true] - Set false to skip fetching
  * @returns {UseQueryResult} Query result with payment methods array
  */
-export const usePaymentMethods = (enterpriseUuid: string) => useQuery({
+export const usePaymentMethods = (enterpriseUuid: string, { enabled = true }: { enabled?: boolean } = {}) => useQuery({
   queryKey: billingQueryKeys.paymentMethods(enterpriseUuid),
+  enabled,
   queryFn: async () => {
     const response = await EnterpriseAccessApiService.getPaymentMethods(enterpriseUuid);
     return response.data.paymentMethods || [];
