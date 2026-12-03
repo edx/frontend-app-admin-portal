@@ -181,6 +181,34 @@ describe('RenewalPaymentBanner', () => {
       expect(screen.getByText(/We couldn't charge your payment method for your Teams renewal/)).toBeInTheDocument();
     });
 
+    it('waits for payment methods before showing, so the text does not change', () => {
+      setupMocks({ renewalPayment: gracePeriodPayment(5) });
+      (hooks.usePaymentMethods as jest.Mock).mockReturnValue({ data: undefined, isLoading: true });
+
+      renderBanner();
+
+      expect(screen.queryByTestId('renewal-payment-banner')).not.toBeInTheDocument();
+    });
+
+    it('shows the generic copy when payment methods fail to load', () => {
+      setupMocks({ renewalPayment: gracePeriodPayment(5) });
+      (hooks.usePaymentMethods as jest.Mock).mockReturnValue({ data: undefined, isLoading: false, isError: true });
+
+      renderBanner();
+
+      expect(screen.getByText(/We couldn't charge your payment method for your Teams renewal/)).toBeInTheDocument();
+    });
+
+    it('does not wait when it does not name a card', () => {
+      // A disabled query reports isLoading in React Query v4.
+      setupMocks({ renewalPayment: gracePeriodPayment(5, null) });
+      (hooks.usePaymentMethods as jest.Mock).mockReturnValue({ data: undefined, isLoading: true });
+
+      renderBanner();
+
+      expect(screen.getByText(/We couldn't charge your payment method for your Teams renewal/)).toBeInTheDocument();
+    });
+
     it('fetches payment methods only for the Warning state', () => {
       setupMocks({ renewalPayment: gracePeriodPayment(5) });
 

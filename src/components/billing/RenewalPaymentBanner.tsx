@@ -69,8 +69,9 @@ const RenewalPaymentBannerContent = ({ enterpriseId, enterpriseSlug }: RenewalPa
   const isGracePeriod = isRenewalPaymentGracePeriodState(bannerState);
 
   // Only the Warning copy names the card, and only when the subscription has its own (see below).
-  const { data: paymentMethods } = usePaymentMethods(enterpriseId, {
-    enabled: bannerState === RENEWAL_PAYMENT_BANNER_STATES.WARNING && !!renewalPayment?.paymentMethodId,
+  const shouldNameCard = bannerState === RENEWAL_PAYMENT_BANNER_STATES.WARNING && !!renewalPayment?.paymentMethodId;
+  const { data: paymentMethods, isLoading: isLoadingPaymentMethods } = usePaymentMethods(enterpriseId, {
+    enabled: shouldNameCard,
   });
 
   // Success shows once per renewal: decided when it first appears, then remembered in localStorage.
@@ -148,7 +149,10 @@ const RenewalPaymentBannerContent = ({ enterpriseId, enterpriseSlug }: RenewalPa
     );
   }
 
-  if (!isGracePeriod) {
+  // Hold the Warning until the card is known, so its text doesn't change while the admin reads it (and the
+  // alert isn't announced twice). A disabled query also reports isLoading in React Query v4, hence shouldNameCard.
+  // If the request fails, the Warning shows with the generic "your payment method".
+  if (!isGracePeriod || (shouldNameCard && isLoadingPaymentMethods)) {
     return null;
   }
 
