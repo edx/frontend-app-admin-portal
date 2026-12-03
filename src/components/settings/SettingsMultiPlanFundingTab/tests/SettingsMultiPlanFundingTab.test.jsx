@@ -1,13 +1,15 @@
 import React from 'react';
 import {
-  render, screen, waitFor, within,
+  act, render, screen, waitFor, within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 import { Provider } from 'react-redux';
 import configureMockStore from 'redux-mock-store';
 import thunk from 'redux-thunk';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import {
+  MemoryRouter, Route, Routes, useNavigate,
+} from 'react-router-dom';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { IntlProvider } from '@edx/frontend-platform/i18n';
 import dayjs from 'dayjs';
@@ -267,6 +269,42 @@ describe('<MultiPlanFundingPlanPage />', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(await screen.findByText('How it works')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save Changes' })).toBeDisabled();
+  });
+
+  it('closes an open confirmation when the route switches to another plan', async () => {
+    const user = userEvent.setup();
+    const otherPlanId = 'a1b2c3d4-0000-4000-8000-000000000009';
+    EnterpriseAccessApiService.retrieveSubsidyAccessPolicy.mockImplementation(
+      uuid => Promise.resolve({ data: makePolicy({ uuid, display_name: `Plan ${uuid.slice(-1)}` }) }),
+    );
+    // Captured so the route can change without in-page UI, as browser Back does while the modal has the
+    // rest of the page aria-hidden.
+    let navigate;
+    const CaptureNavigate = () => {
+      navigate = useNavigate();
+      return null;
+    };
+    // Both sit on the same route, so React Router reuses the page across the `planId` change.
+    renderWithProviders(
+      <>
+        <MultiPlanFundingPlanPage />
+        <CaptureNavigate />
+      </>,
+      {
+        initialEntries: [`/settings/multi_plan_funding/${planId}`],
+        path: '/settings/multi_plan_funding/:planId',
+      },
+    );
+
+    await user.click(await screen.findByRole('switch', { name: /Add this plan to the shared pool/ }));
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+
+    await act(async () => { navigate(`/settings/multi_plan_funding/${otherPlanId}`); });
+
+    expect(await screen.findByRole('heading', { name: 'Plan 9' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(EnterpriseAccessApiService.updateSubsidyAccessPolicyMultiPlanFunding).not.toHaveBeenCalled();
   });
 
   it('does not save when the confirmation is cancelled and reverts the toggle', async () => {

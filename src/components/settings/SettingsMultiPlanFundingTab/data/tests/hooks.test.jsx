@@ -56,6 +56,7 @@ describe('multi-plan funding data helpers', () => {
     [{ retired: true }, false],
     [{ active: false }, false],
     [{ subsidyExpirationDatetime: past }, false],
+    [{ subsidyActiveDatetime: future }, false],
   ])('canJoinMultiPlanPool(%p) is %s', (overrides, expected) => {
     expect(canJoinMultiPlanPool({
       policyType: 'PerLearnerSpendCreditAccessPolicy',
@@ -128,6 +129,7 @@ describe('multi-plan funding data helpers', () => {
     });
     expect(plan.isActive).toBe(false);
     expect(plan.isScheduled).toBe(true);
+    expect(plan.canJoinPool).toBe(false);
   });
 
   it.each([

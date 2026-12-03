@@ -38,24 +38,30 @@ export type MultiPlanFundingPlan = {
   canJoinPool: boolean;
 };
 
+const isPolicyExpired = (policy: SubsidyAccessPolicy): boolean => (
+  !!policy.subsidyExpirationDatetime && dayjs().isAfter(policy.subsidyExpirationDatetime)
+);
+
+// Not started yet, like the "Scheduled" budget status (`getBudgetStatus`).
+const isPolicyScheduled = (policy: SubsidyAccessPolicy): boolean => (
+  !!policy.subsidyActiveDatetime && dayjs().isBefore(policy.subsidyActiveDatetime)
+);
+
 /**
  * Whether a budget is allowed to join the multi-plan pool. Budgets that can't join show as "Unavailable".
  */
-export const canJoinMultiPlanPool = (policy: SubsidyAccessPolicy): boolean => {
-  const isExpired = !!policy.subsidyExpirationDatetime && dayjs().isAfter(policy.subsidyExpirationDatetime);
-  return (
-    policy.policyType === MULTI_PLAN_ELIGIBLE_POLICY_TYPE
-    && !policy.bnrEnabled
-    && !policy.retired
-    && policy.active !== false
-    && !isExpired
-  );
-};
+export const canJoinMultiPlanPool = (policy: SubsidyAccessPolicy): boolean => (
+  policy.policyType === MULTI_PLAN_ELIGIBLE_POLICY_TYPE
+  && !policy.bnrEnabled
+  && !policy.retired
+  && policy.active !== false
+  && !isPolicyExpired(policy)
+  && !isPolicyScheduled(policy)
+);
 
 export const transformMultiPlanFundingPlan = (policy: SubsidyAccessPolicy): MultiPlanFundingPlan => {
-  const isExpired = !!policy.subsidyExpirationDatetime && dayjs().isAfter(policy.subsidyExpirationDatetime);
-  // Not started yet, like the "Scheduled" budget status (`getBudgetStatus`).
-  const isScheduled = !!policy.subsidyActiveDatetime && dayjs().isBefore(policy.subsidyActiveDatetime);
+  const isExpired = isPolicyExpired(policy);
+  const isScheduled = isPolicyScheduled(policy);
   const { spendAvailableUsd = 0 } = policy.aggregates || {};
   // Shared with the budget detail page header so both report the same utilized figure for a budget. The total is
   // the budget's spend limit, falling back to what the aggregates add up to when the limit is missing.
