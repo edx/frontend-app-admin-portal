@@ -139,6 +139,10 @@ export const ADMIN_TOUR_EVENT_NAMES = {
   EDIT_HIGHLIGHTS_BACK_EVENT_NAME: 'edx.ui.enterprise.admin-portal.admin-onboarding-tours.edit-highlights.back',
   EDIT_HIGHLIGHTS_COMPLETED_EVENT_NAME: 'edx.ui.enterprise.admin-portal.admin-onboarding-tours.edit-highlights.completed',
   EDIT_HIGHLIGHTS_DISMISS_EVENT_NAME: 'edx.ui.enterprise.admin-portal.admin-onboarding-tours.edit-highlights.dismiss',
+  MULTI_PLAN_FUNDING_ADVANCE_EVENT_NAME: 'edx.ui.enterprise.admin-portal.admin-onboarding-tours.multi-plan-funding.advance',
+  MULTI_PLAN_FUNDING_BACK_EVENT_NAME: 'edx.ui.enterprise.admin-portal.admin-onboarding-tours.multi-plan-funding.back',
+  MULTI_PLAN_FUNDING_COMPLETED_EVENT_NAME: 'edx.ui.enterprise.admin-portal.admin-onboarding-tours.multi-plan-funding.completed',
+  MULTI_PLAN_FUNDING_DISMISS_EVENT_NAME: 'edx.ui.enterprise.admin-portal.admin-onboarding-tours.multi-plan-funding.dismiss',
 };
 
 export const ONBOARDING_WELCOME_MODAL_COOKIE_NAME = 'seen-onboarding-welcome-modal';

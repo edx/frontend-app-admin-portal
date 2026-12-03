@@ -78,6 +78,41 @@ Code: `src/components/settings/SettingsMultiPlanFundingTab/`.
 - **Behavior:** opens in a new tab, with Paragon's "in a new tab" screen-reader text.
 - **Missing URL:** if it's unset, links aren't rendered, so nothing broken ships before ECS/CS publishes the article.
 
+## Admin onboarding tour
+
+Two things happen here: multi-plan copy is swapped into **existing** steps, and the Settings tab gets its **own**
+flow.
+
+### Copy swapped into existing flows
+
+- `AllocateLearningBudgetsFlow`: when the Spent table's "Funded From" header `#spent-budget-funded-from` is rendered,
+  the existing Spent-table step (assignment budgets) and Activity step (browse & enroll and invite-only browse &
+  enroll budgets, the only budgets that can be split-funded) also explain split funding.
+- `SetUpPreferencesFlow`: no new step. The existing "Set up preferences" step swaps in copy that also mentions
+  Multi-plan funding (`viewSetUpPreferencesWithMultiPlanFunding`) when `useIsMultiPlanFundingOptInVisible()` is true
+  (flag + customer switch). That step points at the Settings **sidebar link**, so it is usually built from another
+  page, before the tab is mounted — the decision is made from the gates, not from a DOM lookup.
+
+### `MultiPlanFundingSettingsFlow` (its own four-step flow)
+
+A separate flow for the Settings > Multi-plan funding tab, registered in `AdminOnboardingTour.tsx` via
+`MULTI_PLAN_FUNDING_SETTINGS_TARGETS`:
+
+| Step | Target | Covers |
+| --- | --- | --- |
+| 1 | `#multi-plan-funding-plans-table` | The plans table |
+| 2 | `#multi-plan-funding-first-action` | The first row's "Funding settings" button |
+| 3 | `#multi-plan-funding-pool-status` | The pool status column header |
+| 4 | `#multi-plan-funding-tab-description` | The tab intro, and ends the flow |
+
+**`FLOW_MULTI_PLAN_FUNDING_UUID` is required.** The flow completes through
+`configuration.ADMIN_ONBOARDING_UUIDS.FLOW_MULTI_PLAN_FUNDING_UUID` (env `FLOW_MULTI_PLAN_FUNDING_UUID`). Without
+that value `AdminOnboardingTour.tsx` skips persisting completion, so the admin finishes the tour but the checklist
+item stays incomplete and the flow is offered again. Set it alongside the other `FLOW_*_UUID` values per environment.
+
+Step 2's target only exists when the table has at least one row. Paragon's `ProductTour` prunes checkpoints whose
+targets aren't in the DOM, so an empty table drops that step; see "Known gaps" below.
+
 ## Testing locally
 
 The flag comes from edx-enterprise, so to see the UI locally either:
@@ -101,5 +136,12 @@ The opt-in UI also needs `enable_multi_plan_funding: true` in the enterprise-acc
 
 - Backend: add `is_multi_plan_eligible` to the policy serializer (ENT-12435) and ship the
   `PATCH .../multi-plan-funding/` endpoint (ENT-12444). The Settings tab stays gated until both land.
-- Admin onboarding tour coverage for the new surfaces.
+- Tour checkpoint pruning: `AdminOnboardingTours.tsx` indexes the *unfiltered* flow for `CheckpointOverlay`
+  while Paragon's `ProductTour` renders the *filtered* checkpoint list. When a target is absent (step 2 of
+  `MultiPlanFundingSettingsFlow` with an empty plans table, or a cold navigation while plans load) the
+  spotlight and tooltip can point at different steps. The fix belongs in the shared tour components, since
+  all seven flows share that indexing, so it is tracked separately.
 - Final help article URL per environment (ECS/CS).
+- Design sign-off on tour copy and the deviations listed in the ENT-12457 PR (single settings tab instead of
+  Figma's inner "Plans / Multi plan funding" tabs; "Not in Pool" badge; "View details" instead of Figma's
+  "2 Budgets" trigger; no "Approved by/on" in Spent Details).
