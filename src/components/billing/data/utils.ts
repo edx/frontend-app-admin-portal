@@ -1,4 +1,6 @@
 import { features } from '../../../config';
+import { capitalizeFirstLetter } from '../../../utils';
+import { ESSENTIALS, SUBSCRIPTION_TYPE_LABEL_MAP, TEAMS } from '../../subscriptions/data/constants';
 
 /**
  * Determines if billing management features are enabled.
@@ -114,5 +116,36 @@ export const getRenewalPaymentSuccessSeenKey = (enterpriseId: string, renewalDat
  * Display name for a Stripe card brand, e.g. "visa" -> "Visa". Falls back to "Card" when unknown.
  */
 export const formatCardBrand = (brand?: string | null): string => (
-  brand ? brand.charAt(0).toUpperCase() + brand.slice(1) : 'Card'
+  brand ? capitalizeFirstLetter(brand) : 'Card'
 );
+
+/** Default billing date format, e.g. "December 7, 2026". */
+export const DATE_FORMAT: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'long', day: 'numeric' };
+
+/**
+ * Formats a Unix timestamp (seconds), as the billing API sends them, in the given locale.
+ */
+export const formatUnixTimestamp = (
+  timestamp: number,
+  locale: string,
+  options: Intl.DateTimeFormatOptions = DATE_FORMAT,
+): string => new Intl.DateTimeFormat(locale, options).format(new Date(timestamp * 1000));
+
+/** Whether a billing subscription's product type is Essentials (case-insensitive). */
+export const isEssentialsProductType = (productType?: string | null): boolean => (
+  productType?.toLowerCase() === ESSENTIALS
+);
+
+/**
+ * The translated label message for a billing subscription's product type: Essentials, or Teams for anything else.
+ */
+export const getSubscriptionTypeLabelMessage = (productType?: string | null) => (
+  isEssentialsProductType(productType)
+    ? SUBSCRIPTION_TYPE_LABEL_MAP[ESSENTIALS]
+    : SUBSCRIPTION_TYPE_LABEL_MAP[TEAMS]
+);
+
+/**
+ * The longest delay `setTimeout` honors. Browsers treat a longer one as roughly zero, so it fires at once.
+ */
+export const MAX_TIMEOUT_DELAY_MS = 2 ** 31 - 1;

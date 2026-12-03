@@ -10,6 +10,16 @@ The banner reads `renewal_payment` from `GET /api/v1/billing-management/subscrip
 edx/enterprise-access#431), through the shared `useSubscription` React Query hook. `EnterpriseSubsidiesContext` reads the same query to set
 `hasBillingSubscription`, so one request serves the context, the banner and the Billing page.
 
+Sharing that query with the context needs care, because the context's `isLoading` swaps the whole app for
+`EnterpriseAppSkeleton`:
+
+- `useSubscription` returns `null` on a 404 (no self-service subscription, e.g. sales-provisioned). In React
+  Query v4 a query with no data counts as stale on every window focus, and refetching it sets `status` back to
+  `'loading'`. Cached as data, a 404 avoids both. Other failures stay errors and are logged through
+  `meta.errorMessage` (`queryCacheOnErrorHandler`).
+- `useBillingSubscriptionAvailable` reports `isLoading` only for the first load (`isLoading && !isFetched`) and
+  doesn't refetch on window focus, so a later refetch, e.g. after a 500, never blanks the app.
+
 ```json
 "renewal_payment": {
   "state": "grace_period",            // or "recovered"; the whole object is null otherwise
@@ -42,6 +52,12 @@ The backend returns the `past_due` subscription only during a renewal grace peri
   changed the default since, so naming today's default could blame the wrong card. Payment methods are only fetched
   in the Warning state with a `payment_method_id`. Naming the card in every case needs the backend to send the card
   that was actually charged (e.g. from the failed invoice's payment intent).
+- **Open blocker for turning on `ENABLE_SSP_PAID_RENEWAL`:** when `payment_method_id` is set, Stripe charges the
+  subscription's own card, which takes priority over the customer's default. "Set as default" on the Billing tab
+  (enterprise-access `set_default_payment_method`) changes only the customer's `invoice_settings.default_payment_method`,
+  so Stripe's retry still charges the failed card. Before the flag goes on, either the backend must also update the
+  subscription's `default_payment_method` (and retry or pay the open invoice), or the banner must point to an action
+  that changes the card actually charged.
 - The deadline shows the date and time in the admin's time zone ("by December 7, 2026 at 1:00 AM EST"), since
   the grace period ends at the renewal time plus 7 days, not at the end of a day.
 - The plan name is "Teams", or "Essentials {academyName}" so admins with more than one plan know which one failed.

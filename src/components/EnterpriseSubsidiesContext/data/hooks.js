@@ -230,12 +230,20 @@ export const useCoupons = (options) => {
  * Reads the same React Query cache entry as the billing `useSubscription` hook, so the Billing page and
  * RenewalPaymentBanner don't request the subscription again. No retries, so a failing request doesn't hold up
  * the context's `isLoading`.
+ *
+ * `isLoading` covers only the first load. In React Query v4 a query with no data (e.g. after a 500) goes back to
+ * `status: 'loading'` on every refetch, and the context's `isLoading` replaces the whole app with a skeleton, so
+ * a later refetch must never flip it back. The context also doesn't refetch on window focus, as the old
+ * one-time fetch didn't; the Billing page and banner still do through their own observers.
  */
 export const useBillingSubscriptionAvailable = ({ enterpriseId }) => {
-  const { data, isLoading } = useSubscription(enterpriseId, { retry: false });
+  const { data, isLoading, isFetched } = useSubscription(enterpriseId, {
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
   return {
     hasBillingSubscription: !!data,
     productType: data?.productType ?? null,
-    isLoading,
+    isLoading: isLoading && !isFetched,
   };
 };

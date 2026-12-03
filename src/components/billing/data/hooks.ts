@@ -117,17 +117,33 @@ export const useTransactions = (
  * @param {string} enterpriseUuid - The enterprise customer UUID
  * @param {object} [options]
  * @param {boolean} [options.retry] - Overrides the app's default retry behavior
+ * @param {boolean} [options.refetchOnWindowFocus] - Overrides the app's default refetch-on-focus behavior
  * @returns {UseQueryResult} Query result with subscription data, or null when there is none
  */
 export const useSubscription = (
   enterpriseUuid: string,
-  { retry }: { retry?: boolean } = {},
+  { retry, refetchOnWindowFocus }: { retry?: boolean, refetchOnWindowFocus?: boolean } = {},
 ) => useQuery({
   queryKey: billingQueryKeys.subscription(enterpriseUuid),
-  // Only when given: an explicit `retry: undefined` would replace the app's default retry handler.
+  // Only when given: an explicit `undefined` would replace the app's defaults.
   ...(retry === undefined ? {} : { retry }),
+  ...(refetchOnWindowFocus === undefined ? {} : { refetchOnWindowFocus }),
+  meta: {
+    errorMessage: `Failed to fetch billing subscription for enterprise ${enterpriseUuid}`,
+  },
   queryFn: async () => {
-    const response = await EnterpriseAccessApiService.getSubscription(enterpriseUuid);
+    let response;
+    try {
+      response = await EnterpriseAccessApiService.getSubscription(enterpriseUuid);
+    } catch (error: any) {
+      // Sales-provisioned enterprises have no self-service subscription, so the API returns 404. Cache that as
+      // "no subscription" (data) rather than an error: a query with no data refetches on every window focus and
+      // flips back to `isLoading`, and it would be logged as a failure.
+      if (error?.customAttributes?.httpErrorStatus === 404 || error?.response?.status === 404) {
+        return null;
+      }
+      throw error;
+    }
     // API returns subscription data at top level (not nested under 'subscription' key)
     const { data } = response;
     if (!data) {

@@ -1,16 +1,22 @@
 import {
   formatCardBrand,
+  formatUnixTimestamp,
   getNextRenewalPaymentBannerChange,
   getRenewalPaymentBannerState,
   getRenewalPaymentSuccessSeenKey,
+  getSubscriptionTypeLabelMessage,
   isBillingEnabled,
+  isEssentialsProductType,
   isRenewalPaymentGracePeriodState,
   RenewalPayment,
 } from '../utils';
 import { features } from '../../../../config';
+import { SUBSCRIPTION_TYPE_LABEL_MAP } from '../../../subscriptions/data/constants';
 
 // Mock the config module
+// Mock only the feature flags; the rest of the config is needed by modules utils imports.
 jest.mock('../../../../config', () => ({
+  ...jest.requireActual('../../../../config'),
   features: {
     ENABLE_NATIVE_BILLING: false,
   },
@@ -119,5 +125,34 @@ describe('formatCardBrand', () => {
     ['', 'Card'],
   ])('%s -> %s', (brand, expected) => {
     expect(formatCardBrand(brand)).toBe(expected);
+  });
+});
+
+describe('formatUnixTimestamp', () => {
+  // Noon UTC, so the date doesn't shift a day in any test timezone.
+  const timestamp = Date.UTC(2026, 11, 7, 12) / 1000;
+
+  it('formats seconds as a long date with a numeric day by default', () => {
+    expect(formatUnixTimestamp(timestamp, 'en')).toBe('December 7, 2026');
+  });
+
+  it('accepts other formats', () => {
+    expect(formatUnixTimestamp(timestamp, 'en', { year: 'numeric', month: 'short', day: 'numeric' }))
+      .toBe('Dec 7, 2026');
+  });
+});
+
+describe('isEssentialsProductType / getSubscriptionTypeLabelMessage', () => {
+  it.each([
+    ['essentials', true],
+    ['Essentials', true],
+    ['teams', false],
+    [null, false],
+    [undefined, false],
+  ])('%s is Essentials: %s', (productType, isEssentials) => {
+    expect(isEssentialsProductType(productType)).toBe(isEssentials);
+    expect(getSubscriptionTypeLabelMessage(productType)).toBe(
+      isEssentials ? SUBSCRIPTION_TYPE_LABEL_MAP.essentials : SUBSCRIPTION_TYPE_LABEL_MAP.teams,
+    );
   });
 });

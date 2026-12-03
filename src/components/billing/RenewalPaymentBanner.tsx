@@ -8,46 +8,37 @@ import { FormattedMessage, useIntl } from '@edx/frontend-platform/i18n';
 
 import { usePaymentMethods, useSubscription } from './data/hooks';
 import {
+  DATE_FORMAT,
   formatCardBrand,
+  formatUnixTimestamp,
   getNextRenewalPaymentBannerChange,
   getRenewalPaymentBannerState,
   getRenewalPaymentSuccessSeenKey,
+  getSubscriptionTypeLabelMessage,
   isBillingEnabled,
+  isEssentialsProductType,
   isRenewalPaymentGracePeriodState,
+  MAX_TIMEOUT_DELAY_MS,
   RENEWAL_PAYMENT_BANNER_STATES,
   RenewalPayment,
 } from './data/utils';
 import { PaymentMethod } from './PaymentMethodList';
 import { ROUTE_NAMES } from '../EnterpriseApp/data/constants';
 import { EnterpriseSubsidiesContext } from '../EnterpriseSubsidiesContext';
-import { SUBSCRIPTION_TYPE_LABEL_MAP } from '../subscriptions/data/constants';
 import { features } from '../../config';
+import { getFromLocalStorage, saveToLocalStorage } from '../../utils';
 
 interface RenewalPaymentBannerProps {
   enterpriseId: string;
   enterpriseSlug: string;
 }
 
-const readSuccessSeen = (key: string) => {
-  try {
-    return globalThis.localStorage.getItem(key) === 'true';
-  } catch {
-    return false;
-  }
-};
-
-const writeSuccessSeen = (key: string) => {
-  try {
-    globalThis.localStorage.setItem(key, 'true');
-  } catch {
-    // Storage unavailable (e.g. private mode): the Success banner may show again, which is harmless.
-  }
-};
-
 /**
  * The banner state, kept current while the page stays open: re-renders at the 48-hour mark and again when the
  * grace period ends, since the banner stays mounted across routes and a refetch with the same data doesn't
  * re-render it. No dependency list on purpose: after each timed re-render it schedules the next threshold.
+ * The delay is capped at the most `setTimeout` honors; a far-off threshold from bad data would otherwise fire at
+ * once and loop. When capped, the timer fires early, finds nothing changed and schedules again.
  */
 const useRenewalPaymentBannerState = (renewalPayment: RenewalPayment | null | undefined) => {
   const [, rerender] = useReducer((count: number) => count + 1, 0);
@@ -56,14 +47,13 @@ const useRenewalPaymentBannerState = (renewalPayment: RenewalPayment | null | un
     if (nextChange === null) {
       return undefined;
     }
-    const timeoutId = setTimeout(rerender, nextChange - Date.now());
+    const timeoutId = setTimeout(rerender, Math.min(nextChange - Date.now(), MAX_TIMEOUT_DELAY_MS));
     return () => clearTimeout(timeoutId);
   });
   return getRenewalPaymentBannerState(renewalPayment);
 };
 
 // The grace period ends at a set time (renewal time plus 7 days), so its deadline shows the time too.
-const DATE_FORMAT: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'long', day: 'numeric' };
 const DEADLINE_FORMAT: Intl.DateTimeFormatOptions = {
   ...DATE_FORMAT,
   hour: 'numeric',
@@ -92,9 +82,9 @@ const RenewalPaymentBannerContent = ({ enterpriseId, enterpriseSlug }: RenewalPa
     if (bannerState !== RENEWAL_PAYMENT_BANNER_STATES.SUCCESS || !successSeenKey) {
       return;
     }
-    if (!readSuccessSeen(successSeenKey)) {
+    if (getFromLocalStorage(successSeenKey) !== true) {
       setShowSuccess(true);
-      writeSuccessSeen(successSeenKey);
+      saveToLocalStorage(successSeenKey, true);
     }
   }, [bannerState, successSeenKey]);
 
@@ -102,14 +92,11 @@ const RenewalPaymentBannerContent = ({ enterpriseId, enterpriseSlug }: RenewalPa
     return null;
   }
 
-  const formatDate = (timestamp: number, format = DATE_FORMAT) => intl.formatDate(new Date(timestamp * 1000), format);
+  const formatDate = (timestamp: number, format = DATE_FORMAT) => formatUnixTimestamp(timestamp, intl.locale, format);
 
   // Essentials includes the academy, so an admin with more than one plan knows which one it is.
-  const isEssentials = subscription?.productType?.toLowerCase() === 'essentials';
-  const planTypeLabel = intl.formatMessage(
-    isEssentials ? SUBSCRIPTION_TYPE_LABEL_MAP.essentials : SUBSCRIPTION_TYPE_LABEL_MAP.teams,
-  );
-  const planName = isEssentials && subscription?.academyName
+  const planTypeLabel = intl.formatMessage(getSubscriptionTypeLabelMessage(subscription?.productType));
+  const planName = isEssentialsProductType(subscription?.productType) && subscription?.academyName
     ? intl.formatMessage({
       id: 'admin.portal.billing.renewalPaymentBanner.planName.withAcademy',
       defaultMessage: '{planType} {academyName}',

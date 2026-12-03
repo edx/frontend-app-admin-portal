@@ -303,8 +303,9 @@ describe('BillingPage', () => {
       };
       const pastDueWith = (renewalPayment) => ({ status: 'past_due', renewalPayment });
 
+      const originalSspPaidRenewal = features.ENABLE_SSP_PAID_RENEWAL;
       beforeEach(() => { features.ENABLE_SSP_PAID_RENEWAL = true; });
-      afterEach(() => { features.ENABLE_SSP_PAID_RENEWAL = false; });
+      afterEach(() => { features.ENABLE_SSP_PAID_RENEWAL = originalSspPaidRenewal; });
 
       it.each([
         ['Warning', 5],

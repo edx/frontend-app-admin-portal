@@ -8,7 +8,7 @@ import { axe } from 'jest-axe';
 
 import RenewalPaymentBanner from '../RenewalPaymentBanner';
 import * as hooks from '../data/hooks';
-import { getRenewalPaymentSuccessSeenKey } from '../data/utils';
+import { getRenewalPaymentSuccessSeenKey, MAX_TIMEOUT_DELAY_MS } from '../data/utils';
 import { features } from '../../../config';
 import { EnterpriseSubsidiesContext } from '../../EnterpriseSubsidiesContext';
 import { accessibilitySettings } from '../../../../tests/accessibility-settings';
@@ -69,6 +69,11 @@ const renderBanner = ({ hasBillingSubscription = true } = {}) => renderWithRoute
 );
 
 describe('RenewalPaymentBanner', () => {
+  const originalFlags = {
+    ENABLE_NATIVE_BILLING: features.ENABLE_NATIVE_BILLING,
+    ENABLE_SSP_PAID_RENEWAL: features.ENABLE_SSP_PAID_RENEWAL,
+  };
+
   beforeEach(() => {
     jest.clearAllMocks();
     jest.useFakeTimers({ now: NOW, doNotFake: ['nextTick', 'setImmediate'] });
@@ -79,8 +84,8 @@ describe('RenewalPaymentBanner', () => {
 
   afterEach(() => {
     jest.useRealTimers();
-    features.ENABLE_NATIVE_BILLING = false;
-    features.ENABLE_SSP_PAID_RENEWAL = false;
+    features.ENABLE_NATIVE_BILLING = originalFlags.ENABLE_NATIVE_BILLING;
+    features.ENABLE_SSP_PAID_RENEWAL = originalFlags.ENABLE_SSP_PAID_RENEWAL;
   });
 
   describe('feature flags', () => {
@@ -254,6 +259,23 @@ describe('RenewalPaymentBanner', () => {
       act(() => { jest.advanceTimersByTime(48 * HOUR_MS); });
       expect(screen.queryByTestId('renewal-payment-banner')).not.toBeInTheDocument();
     });
+  });
+
+  it('caps the timer delay for a far-off grace period end, so it does not loop', () => {
+    // e.g. a timestamp sent in milliseconds instead of seconds.
+    setupMocks({ renewalPayment: { ...gracePeriodPayment(5), gracePeriodEndsAt: NOW } });
+    const setTimeoutSpy = jest.spyOn(globalThis, 'setTimeout');
+
+    renderBanner();
+    act(() => { jest.advanceTimersByTime(1000); });
+
+    const delays = setTimeoutSpy.mock.calls.map(([, delay]) => delay ?? 0);
+    expect(delays).toContain(MAX_TIMEOUT_DELAY_MS);
+    expect(Math.max(...delays)).toBeLessThanOrEqual(MAX_TIMEOUT_DELAY_MS);
+    // Without the cap the timer fires at once and schedules itself again; with it, only one is set.
+    expect(delays.filter((delay) => delay === MAX_TIMEOUT_DELAY_MS)).toHaveLength(1);
+    expect(screen.getByTestId('renewal-payment-banner')).toBeInTheDocument();
+    setTimeoutSpy.mockRestore();
   });
 
   describe('Success state', () => {
