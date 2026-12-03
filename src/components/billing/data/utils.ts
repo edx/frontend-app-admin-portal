@@ -48,7 +48,8 @@ export const RENEWAL_PAYMENT_DANGER_WINDOW_MS = 48 * 60 * 60 * 1000;
  * Returns which failed renewal payment banner to show, or null for none.
  *
  * - `grace_period`: Warning, then Danger in the final 48 hours. None once the grace week has ended
- *   (the backend stops sending it too; this covers a page left open past the deadline).
+ *   (the backend stops sending it too; the banner re-renders at each threshold so a page
+ *   left open moves on without a refetch).
  * - `recovered`: Success. Showing it only once is the caller's job.
  */
 export function getRenewalPaymentBannerState(
@@ -72,6 +73,33 @@ export function getRenewalPaymentBannerState(
     return RENEWAL_PAYMENT_BANNER_STATES.DANGER;
   }
   return RENEWAL_PAYMENT_BANNER_STATES.WARNING;
+}
+
+/** Whether the banner is warning about an unpaid renewal (Warning or Danger), as opposed to Success or nothing. */
+export const isRenewalPaymentGracePeriodState = (state: RenewalPaymentBannerState | null): boolean => (
+  state === RENEWAL_PAYMENT_BANNER_STATES.WARNING || state === RENEWAL_PAYMENT_BANNER_STATES.DANGER
+);
+
+/**
+ * When `getRenewalPaymentBannerState` next changes its answer on its own (Warning to Danger, then Danger to none),
+ * as a millisecond timestamp, or null if it never will.
+ */
+export function getNextRenewalPaymentBannerChange(
+  renewalPayment: RenewalPayment | null | undefined,
+  now: number = Date.now(),
+): number | null {
+  if (renewalPayment?.state !== 'grace_period' || !renewalPayment.gracePeriodEndsAt) {
+    return null;
+  }
+  const gracePeriodEndsAtMs = renewalPayment.gracePeriodEndsAt * 1000;
+  const dangerStartsAtMs = gracePeriodEndsAtMs - RENEWAL_PAYMENT_DANGER_WINDOW_MS;
+  if (now < dangerStartsAtMs) {
+    return dangerStartsAtMs;
+  }
+  if (now < gracePeriodEndsAtMs) {
+    return gracePeriodEndsAtMs;
+  }
+  return null;
 }
 
 /**

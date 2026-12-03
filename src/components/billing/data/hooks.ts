@@ -111,16 +111,28 @@ export const useTransactions = (
 
 /**
  * Query hook to fetch subscription details for an enterprise customer.
+ * Shared by EnterpriseSubsidiesContext (to set `hasBillingSubscription`), the Billing page and
+ * RenewalPaymentBanner, so they all read one cached request.
  *
  * @param {string} enterpriseUuid - The enterprise customer UUID
- * @returns {UseQueryResult} Query result with subscription data
+ * @param {object} [options]
+ * @param {boolean} [options.retry] - Overrides the app's default retry behavior
+ * @returns {UseQueryResult} Query result with subscription data, or null when there is none
  */
-export const useSubscription = (enterpriseUuid: string) => useQuery({
+export const useSubscription = (
+  enterpriseUuid: string,
+  { retry }: { retry?: boolean } = {},
+) => useQuery({
   queryKey: billingQueryKeys.subscription(enterpriseUuid),
+  // Only when given: an explicit `retry: undefined` would replace the app's default retry handler.
+  ...(retry === undefined ? {} : { retry }),
   queryFn: async () => {
     const response = await EnterpriseAccessApiService.getSubscription(enterpriseUuid);
     // API returns subscription data at top level (not nested under 'subscription' key)
     const { data } = response;
+    if (!data) {
+      return null;
+    }
     return {
       ...data,
       productType: data.product_type ?? data.productType ?? 'teams',

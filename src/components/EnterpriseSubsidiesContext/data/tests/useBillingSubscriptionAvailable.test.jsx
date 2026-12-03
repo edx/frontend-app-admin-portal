@@ -1,6 +1,9 @@
+import React from 'react';
 import { renderHook, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { useBillingSubscriptionAvailable } from '../hooks';
+import { useSubscription } from '../../../billing/data/hooks';
 import EnterpriseAccessApiService from '../../../../data/services/EnterpriseAccessApiService';
 
 jest.mock('../../../../data/services/EnterpriseAccessApiService');
@@ -10,9 +13,14 @@ jest.mock('@edx/frontend-platform/logging', () => ({
 
 const TEST_ENTERPRISE_UUID = 'test-enterprise-uuid';
 
+let queryClient;
+// eslint-disable-next-line react/prop-types
+const wrapper = ({ children }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+
 describe('useBillingSubscriptionAvailable', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    queryClient = new QueryClient({ logger: { log: () => {}, warn: () => {}, error: () => {} } });
   });
 
   it('returns hasBillingSubscription=true when API returns subscription data', async () => {
@@ -30,6 +38,7 @@ describe('useBillingSubscriptionAvailable', () => {
       () => useBillingSubscriptionAvailable({
         enterpriseId: TEST_ENTERPRISE_UUID,
       }),
+      { wrapper },
     );
 
     // Initially loading
@@ -53,6 +62,7 @@ describe('useBillingSubscriptionAvailable', () => {
       () => useBillingSubscriptionAvailable({
         enterpriseId: TEST_ENTERPRISE_UUID,
       }),
+      { wrapper },
     );
 
     await waitFor(() => {
@@ -72,6 +82,7 @@ describe('useBillingSubscriptionAvailable', () => {
       () => useBillingSubscriptionAvailable({
         enterpriseId: TEST_ENTERPRISE_UUID,
       }),
+      { wrapper },
     );
 
     await waitFor(() => {
@@ -91,6 +102,7 @@ describe('useBillingSubscriptionAvailable', () => {
       () => useBillingSubscriptionAvailable({
         enterpriseId: TEST_ENTERPRISE_UUID,
       }),
+      { wrapper },
     );
 
     await waitFor(() => {
@@ -105,12 +117,14 @@ describe('useBillingSubscriptionAvailable', () => {
       () => new Promise(resolve => {
         setTimeout(() => resolve({ data: { planType: 'Teams' } }), 10);
       }),
+      { wrapper },
     );
 
     const { result } = renderHook(
       () => useBillingSubscriptionAvailable({
         enterpriseId: TEST_ENTERPRISE_UUID,
       }),
+      { wrapper },
     );
 
     // Should start with isLoading=true
@@ -135,10 +149,36 @@ describe('useBillingSubscriptionAvailable', () => {
       () => useBillingSubscriptionAvailable({
         enterpriseId: customEnterpriseId,
       }),
+      { wrapper },
     );
 
     await waitFor(() => {
       expect(EnterpriseAccessApiService.getSubscription).toHaveBeenCalledWith(customEnterpriseId);
     });
+  });
+
+  it('shares one request with the billing useSubscription hook', async () => {
+    EnterpriseAccessApiService.getSubscription.mockResolvedValue({
+      data: { productType: 'essentials', renewalPayment: null },
+    });
+
+    const { result } = renderHook(
+      () => ({
+        available: useBillingSubscriptionAvailable({ enterpriseId: TEST_ENTERPRISE_UUID }),
+        subscription: useSubscription(TEST_ENTERPRISE_UUID),
+      }),
+      { wrapper },
+    );
+
+    await waitFor(() => {
+      expect(result.current.available.isLoading).toBe(false);
+    });
+
+    expect(result.current.available).toEqual(expect.objectContaining({
+      hasBillingSubscription: true,
+      productType: 'essentials',
+    }));
+    expect(result.current.subscription.data.productType).toBe('essentials');
+    expect(EnterpriseAccessApiService.getSubscription).toHaveBeenCalledTimes(1);
   });
 });

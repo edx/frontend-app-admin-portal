@@ -17,6 +17,7 @@ import {
   learnerCreditManagementQueryKeys,
 } from '../../learner-credit-management/data';
 import { isAssignableSubsidyAccessPolicyType } from '../../../utils';
+import { useSubscription } from '../../billing/data/hooks';
 
 dayjs.extend(isBetween);
 
@@ -225,34 +226,16 @@ export const useCoupons = (options) => {
  * Hook to check if billing subscription is available from the billing-management API.
  * Returns true only if the API returns a valid subscription (not null/404).
  * Gracefully handles errors by returning false (hide billing tab on errors).
+ *
+ * Reads the same React Query cache entry as the billing `useSubscription` hook, so the Billing page and
+ * RenewalPaymentBanner don't request the subscription again. No retries, so a failing request doesn't hold up
+ * the context's `isLoading`.
  */
 export const useBillingSubscriptionAvailable = ({ enterpriseId }) => {
-  const [hasBillingSubscription, setHasBillingSubscription] = useState(false);
-  const [productType, setProductType] = useState(null);
-  const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    const fetchBillingSubscription = async () => {
-      try {
-        const response = await EnterpriseAccessApiService.getSubscription(enterpriseId);
-        const subscriptionData = response.data.subscription ?? response.data;
-        setHasBillingSubscription(!!subscriptionData);
-        setProductType(subscriptionData?.productType ?? null);
-      } catch (error) {
-        logError(error);
-        setHasBillingSubscription(false);
-        setProductType(null);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    fetchBillingSubscription();
-  }, [enterpriseId]);
-
+  const { data, isLoading } = useSubscription(enterpriseId, { retry: false });
   return {
-    hasBillingSubscription,
-    productType,
+    hasBillingSubscription: !!data,
+    productType: data?.productType ?? null,
     isLoading,
   };
 };

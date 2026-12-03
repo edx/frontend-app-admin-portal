@@ -1,4 +1,6 @@
-import React, { useContext, useEffect, useState } from 'react';
+import React, {
+  useContext, useEffect, useReducer, useState,
+} from 'react';
 import { Link } from 'react-router-dom';
 import { Alert, Button } from '@openedx/paragon';
 import { CheckCircle, Error as ErrorIcon, WarningFilled } from '@openedx/paragon/icons';
@@ -7,9 +9,11 @@ import { FormattedMessage, useIntl } from '@edx/frontend-platform/i18n';
 import { usePaymentMethods, useSubscription } from './data/hooks';
 import {
   formatCardBrand,
+  getNextRenewalPaymentBannerChange,
   getRenewalPaymentBannerState,
   getRenewalPaymentSuccessSeenKey,
   isBillingEnabled,
+  isRenewalPaymentGracePeriodState,
   RENEWAL_PAYMENT_BANNER_STATES,
   RenewalPayment,
 } from './data/utils';
@@ -40,17 +44,43 @@ const writeSuccessSeen = (key: string) => {
   }
 };
 
+/**
+ * The banner state, kept current while the page stays open: re-renders at the 48-hour mark and again when the
+ * grace period ends, since the banner stays mounted across routes and a refetch with the same data doesn't
+ * re-render it. No dependency list on purpose: after each timed re-render it schedules the next threshold.
+ */
+const useRenewalPaymentBannerState = (renewalPayment: RenewalPayment | null | undefined) => {
+  const [, rerender] = useReducer((count: number) => count + 1, 0);
+  useEffect(() => {
+    const nextChange = getNextRenewalPaymentBannerChange(renewalPayment);
+    if (nextChange === null) {
+      return undefined;
+    }
+    const timeoutId = setTimeout(rerender, nextChange - Date.now());
+    return () => clearTimeout(timeoutId);
+  });
+  return getRenewalPaymentBannerState(renewalPayment);
+};
+
+// The grace period ends at a set time (renewal time plus 7 days), so its deadline shows the time too.
+const DATE_FORMAT: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'long', day: 'numeric' };
+const DEADLINE_FORMAT: Intl.DateTimeFormatOptions = {
+  ...DATE_FORMAT,
+  hour: 'numeric',
+  minute: '2-digit',
+  timeZoneName: 'short',
+};
+
 const RenewalPaymentBannerContent = ({ enterpriseId, enterpriseSlug }: RenewalPaymentBannerProps) => {
   const intl = useIntl();
   const { data: subscription } = useSubscription(enterpriseId);
   const renewalPayment: RenewalPayment | null | undefined = subscription?.renewalPayment;
-  const bannerState = getRenewalPaymentBannerState(renewalPayment);
-  const isGracePeriod = bannerState === RENEWAL_PAYMENT_BANNER_STATES.WARNING
-    || bannerState === RENEWAL_PAYMENT_BANNER_STATES.DANGER;
+  const bannerState = useRenewalPaymentBannerState(renewalPayment);
+  const isGracePeriod = isRenewalPaymentGracePeriodState(bannerState);
 
-  // Only the Warning copy names the card, so only fetch payment methods then.
+  // Only the Warning copy names the card, and only when the subscription has its own (see below).
   const { data: paymentMethods } = usePaymentMethods(enterpriseId, {
-    enabled: bannerState === RENEWAL_PAYMENT_BANNER_STATES.WARNING,
+    enabled: bannerState === RENEWAL_PAYMENT_BANNER_STATES.WARNING && !!renewalPayment?.paymentMethodId,
   });
 
   // Success shows once per renewal: decided when it first appears, then remembered in localStorage.
@@ -72,11 +102,7 @@ const RenewalPaymentBannerContent = ({ enterpriseId, enterpriseSlug }: RenewalPa
     return null;
   }
 
-  const formatDate = (timestamp: number) => intl.formatDate(new Date(timestamp * 1000), {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  });
+  const formatDate = (timestamp: number, format = DATE_FORMAT) => intl.formatDate(new Date(timestamp * 1000), format);
 
   // Essentials includes the academy, so an admin with more than one plan knows which one it is.
   const isEssentials = subscription?.productType?.toLowerCase() === 'essentials';
@@ -136,7 +162,7 @@ const RenewalPaymentBannerContent = ({ enterpriseId, enterpriseSlug }: RenewalPa
     return null;
   }
 
-  const graceEndDate = formatDate(renewalPayment.gracePeriodEndsAt);
+  const graceEndDate = formatDate(renewalPayment.gracePeriodEndsAt, DEADLINE_FORMAT);
   const updatePaymentMethodButton = (
     <Button
       as={Link}
@@ -171,7 +197,7 @@ const RenewalPaymentBannerContent = ({ enterpriseId, enterpriseSlug }: RenewalPa
         <p>
           <FormattedMessage
             id="admin.portal.billing.renewalPaymentBanner.danger.body"
-            defaultMessage="Your {planName} renewal payment still hasn't gone through. Update your payment method before {graceEndDate}, or your learners move to audit access."
+            defaultMessage="Your {planName} renewal payment still hasn't gone through. Update your payment method by {graceEndDate}, or your learners move to audit access."
             description="Body of the failed renewal payment banner in the last 48 hours of the grace period"
             values={{ planName, graceEndDate }}
           />
@@ -180,12 +206,11 @@ const RenewalPaymentBannerContent = ({ enterpriseId, enterpriseSlug }: RenewalPa
     );
   }
 
-  // Warning: name the card Stripe charged — the subscription's own one, else the customer's default.
-  const chargedPaymentMethod = (paymentMethods as PaymentMethod[] | undefined)?.find(
-    (method) => (renewalPayment.paymentMethodId
-      ? method.id === renewalPayment.paymentMethodId
-      : method.isDefault),
-  );
+  // Warning: name the card Stripe charged when the subscription has its own. Without one Stripe charged the
+  // customer's default, which the admin may have changed since, so the copy doesn't guess.
+  const chargedPaymentMethod = renewalPayment.paymentMethodId
+    ? (paymentMethods as PaymentMethod[] | undefined)?.find((method) => method.id === renewalPayment.paymentMethodId)
+    : undefined;
   const paymentMethodLabel = chargedPaymentMethod?.last4
     ? intl.formatMessage({
       id: 'admin.portal.billing.renewalPaymentBanner.paymentMethod.card',
@@ -237,10 +262,11 @@ const RenewalPaymentBannerContent = ({ enterpriseId, enterpriseSlug }: RenewalPa
  * - Success once after the payment clears.
  * - Nothing once the week ends unpaid; the existing expiration messaging takes over.
  *
- * State comes from `renewal_payment` on `GET billing-management/subscription/` (enterprise-access).
+ * State comes from `renewal_payment` on `GET billing-management/subscription/` (enterprise-access), read
+ * through `useSubscription`. That is the same cached query `EnterpriseSubsidiesContext` uses to set
+ * `hasBillingSubscription`, so the banner adds no request of its own.
  * Behind ENABLE_SSP_PAID_RENEWAL, and only when the Billing tab the button opens is available
- * (ENABLE_NATIVE_BILLING plus a self-service subscription). Checking `hasBillingSubscription` first also
- * skips the subscription request for enterprises without one (e.g. sales-provisioned), where it 404s.
+ * (ENABLE_NATIVE_BILLING plus a self-service subscription).
  */
 const RenewalPaymentBanner = (props: RenewalPaymentBannerProps) => {
   const { hasBillingSubscription } = useContext(EnterpriseSubsidiesContext);

@@ -1,5 +1,11 @@
 import {
-  formatCardBrand, getRenewalPaymentBannerState, getRenewalPaymentSuccessSeenKey, isBillingEnabled, RenewalPayment,
+  formatCardBrand,
+  getNextRenewalPaymentBannerChange,
+  getRenewalPaymentBannerState,
+  getRenewalPaymentSuccessSeenKey,
+  isBillingEnabled,
+  isRenewalPaymentGracePeriodState,
+  RenewalPayment,
 } from '../utils';
 import { features } from '../../../../config';
 
@@ -73,6 +79,27 @@ describe('getRenewalPaymentBannerState', () => {
     ['unknown state', { ...gracePeriod(DAY_SECONDS), state: 'other' as any }, null],
   ])('%s -> %s', (_, renewalPayment, expected) => {
     expect(getRenewalPaymentBannerState(renewalPayment, NOW)).toBe(expected);
+  });
+
+  it.each([
+    ['grace period, 5 days left: the 48-hour mark', gracePeriod(5 * DAY_SECONDS), NOW + 3 * DAY_SECONDS * 1000],
+    ['grace period, 1 hour left: its end', gracePeriod(60 * 60), NOW + 60 * 60 * 1000],
+    ['grace period ended', gracePeriod(0), null],
+    ['recovered', { ...gracePeriod(DAY_SECONDS), state: 'recovered' as const }, null],
+    ['no renewal payment', null, null],
+  ])('next change, %s', (_, renewalPayment, expected) => {
+    expect(getNextRenewalPaymentBannerChange(renewalPayment, NOW)).toBe(expected);
+  });
+});
+
+describe('isRenewalPaymentGracePeriodState', () => {
+  it.each([
+    ['warning', true],
+    ['danger', true],
+    ['success', false],
+    [null, false],
+  ] as const)('%s -> %s', (state, expected) => {
+    expect(isRenewalPaymentGracePeriodState(state)).toBe(expected);
   });
 });
 
