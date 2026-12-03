@@ -22,7 +22,7 @@ import {
   SPENT_TABLE_SEARCH_COLUMN_ACCESSOR,
   START_DATE_DEFAULT_TO_TODAY_THRESHOLD_DAYS,
 } from './constants';
-import { capitalizeFirstLetter } from '../../../utils';
+import { capitalizeFirstLetter, isAssignableSubsidyAccessPolicyType } from '../../../utils';
 
 /**
  * Transforms subsidy (offer or Subsidy) summary from API for display in the UI, guarding
@@ -855,6 +855,23 @@ export const getAssignableCourseRuns = ({
  * @returns {boolean} True if the budget is retired or expired, false otherwise
  */
 export const isBudgetRetiredOrExpired = (status) => [BUDGET_STATUSES.retired, BUDGET_STATUSES.expired].includes(status);
+
+/**
+ * How much of a budget counts as utilized. Assignment and Browse & Request budgets also count the funds reserved
+ * for assignments / approved requests, because that money is no longer available to other learners; every other
+ * budget only counts what has actually been redeemed.
+ *
+ * Shared by the budget detail header (`useBudgetDetailHeaderData`) and the Settings > Multi-plan funding tab so
+ * both pages always report the same figure for the same budget.
+ *
+ * @param {Object} policy A subsidy access policy, with `aggregates`.
+ * @returns {number} The utilized amount, in USD.
+ */
+export const getBudgetUtilizedAmount = (policy) => {
+  const { amountRedeemedUsd = 0, amountAllocatedUsd = 0 } = policy?.aggregates || {};
+  const countsReservedFunds = isAssignableSubsidyAccessPolicyType(policy) || !!policy?.bnrEnabled;
+  return countsReservedFunds ? amountAllocatedUsd + amountRedeemedUsd : amountRedeemedUsd;
+};
 
 /**
  * Whether a budget should ask the top-up eligibility API about "Add funds" at all. Retired and

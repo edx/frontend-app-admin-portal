@@ -5,7 +5,6 @@ import { TOUR_TARGETS } from '../../constants';
 import { ADMIN_TOUR_EVENT_NAMES } from '../constants';
 import { configuration } from '../../../../config';
 import { useIsMultiPlanFundingOptInVisible } from '../../../settings/SettingsMultiPlanFundingTab/data/hooks';
-import { MULTI_PLAN_FUNDING_TAB_TOUR_TARGET } from '../../../settings/SettingsMultiPlanFundingTab/constants';
 
 interface CreateTourFlowsProps {
   handleEndTour: (endEventName: string, flowUuid?: string) => void;
@@ -18,10 +17,9 @@ const SetUpPreferencesFlow = ({
   const isMultiPlanFundingOptInVisible = useIsMultiPlanFundingOptInVisible();
 
   // Multi-plan learner credit (ENT-12446): the existing step also mentions the "Multi-plan funding" settings tab.
-  // Only when the opt-in UI is enabled (feature flag + customer switch) and the tab is rendered, so nothing
-  // multi-plan shows otherwise.
-  const showMultiPlanFundingCopy = isMultiPlanFundingOptInVisible
-    && !!global.document?.querySelector(`#${MULTI_PLAN_FUNDING_TAB_TOUR_TARGET}`);
+  // This step points at the Settings sidebar link, so it usually renders from another page, before the tab is in
+  // the DOM. `useIsMultiPlanFundingOptInVisible` is the same condition `SettingsTabs` renders the tab on.
+  const showMultiPlanFundingCopy = isMultiPlanFundingOptInVisible;
 
   return [
     {

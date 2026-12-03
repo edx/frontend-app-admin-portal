@@ -108,9 +108,12 @@ const MultiPlanFundingPlanPage = ({ enterpriseId, enterpriseSlug }) => {
 
   const savedValue = !!policy?.isMultiPlanEligible;
   const [isInPool, setIsInPool] = useState(savedValue);
+  // `planId` is a dependency because React Router reuses this component across plans: without it an unsaved
+  // toggle would carry over to the next plan whenever both plans share the same saved value.
   useEffect(() => {
     setIsInPool(savedValue);
-  }, [savedValue]);
+    setSaveError(null);
+  }, [savedValue, planId]);
 
   if (!isOptInVisible) {
     return <NotFoundPage />;

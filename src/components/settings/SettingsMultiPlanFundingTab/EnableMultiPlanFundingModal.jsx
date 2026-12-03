@@ -24,6 +24,7 @@ const EnableMultiPlanFundingModal = ({
       onClose={onCancel}
       title={intl.formatMessage(messages.confirmModalTitle)}
       hasCloseButton={false}
+      isBlocking={isSaving}
       isOverflowVisible={false}
     >
       <ModalDialog.Header>

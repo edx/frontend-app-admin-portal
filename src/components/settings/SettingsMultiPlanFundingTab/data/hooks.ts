@@ -8,11 +8,11 @@ import EnterpriseAccessApiService from '../../../../data/services/EnterpriseAcce
 import { fetchPaginatedResults } from '../../../AuditTrail/data/utils';
 import { SubsidyRequestsContext } from '../../../subsidy-requests';
 import {
+  getBudgetUtilizedAmount,
   learnerCreditManagementQueryKeys,
   useIsMultiPlanFundingEnabled,
 } from '../../../learner-credit-management/data';
 import type { SubsidyAccessPolicy } from '../../../learner-credit-management/data/types';
-import { isAssignableSubsidyAccessPolicyType } from '../../../../utils';
 
 // Per the tech spec (KD-9), only per-learner spend budgets with Browse & Request off can join the pool.
 const MULTI_PLAN_ELIGIBLE_POLICY_TYPE = 'PerLearnerSpendCreditAccessPolicy';
@@ -56,16 +56,10 @@ export const transformMultiPlanFundingPlan = (policy: SubsidyAccessPolicy): Mult
   const isExpired = !!policy.subsidyExpirationDatetime && dayjs().isAfter(policy.subsidyExpirationDatetime);
   // Not started yet, like the "Scheduled" budget status (`getBudgetStatus`).
   const isScheduled = !!policy.subsidyActiveDatetime && dayjs().isBefore(policy.subsidyActiveDatetime);
-  const {
-    spendAvailableUsd = 0,
-    amountRedeemedUsd = 0,
-    amountAllocatedUsd = 0,
-  } = policy.aggregates || {};
-  // Same rules as `useBudgetDetailHeaderData`: assignment and Browse & Request budgets also count the funds reserved
-  // for assignments / approved requests as utilized, and the total is the budget's spend limit.
-  const spent = (isAssignableSubsidyAccessPolicyType(policy) || policy.bnrEnabled)
-    ? amountAllocatedUsd + amountRedeemedUsd
-    : amountRedeemedUsd;
+  const { spendAvailableUsd = 0 } = policy.aggregates || {};
+  // Shared with the budget detail page header so both report the same utilized figure for a budget. The total is
+  // the budget's spend limit, falling back to what the aggregates add up to when the limit is missing.
+  const spent = getBudgetUtilizedAmount(policy);
   const total = typeof policy.spendLimit === 'number' ? policy.spendLimit / 100 : spendAvailableUsd + spent;
   return {
     id: policy.uuid,

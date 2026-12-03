@@ -95,11 +95,23 @@ describe('useSetUpPreferencesFlow', () => {
       expect(mockHandleEndTour.mock.calls[0][0]).toBe(ADMIN_TOUR_EVENT_NAMES.SET_UP_PREFERENCES_COMPLETED_EVENT_NAME);
     });
 
+    // The step points at the Settings sidebar link, so it is normally built from another page, before the tab is
+    // mounted. The copy must still match what the admin will find once they follow the step.
+    it('mentions Multi-plan funding even when the tab is not in the DOM yet', () => {
+      const { result } = renderWithMock({ isMultiPlanFundingEnabled: true, isCustomerSwitchOn: true });
+      const flow = result.current;
+
+      expect(flow).toHaveLength(1);
+      expect(flow[0].body).toBe(messages.viewSetUpPreferencesWithMultiPlanFunding.defaultMessage);
+    });
+
     it.each([
       { isMultiPlanFundingEnabled: false, isCustomerSwitchOn: true, tabRendered: true },
       { isMultiPlanFundingEnabled: true, isCustomerSwitchOn: false, tabRendered: true },
-      { isMultiPlanFundingEnabled: true, isCustomerSwitchOn: true, tabRendered: false },
-    ])('keeps the original copy otherwise (%p)', ({ isMultiPlanFundingEnabled, isCustomerSwitchOn, tabRendered }) => {
+      { isMultiPlanFundingEnabled: false, isCustomerSwitchOn: false, tabRendered: false },
+    ])('keeps the original copy when either gate is off (%p)', ({
+      isMultiPlanFundingEnabled, isCustomerSwitchOn, tabRendered,
+    }) => {
       if (tabRendered) {
         renderMultiPlanFundingTab();
       }

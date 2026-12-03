@@ -116,6 +116,9 @@ const SettingsMultiPlanFundingTab = ({ enterpriseId, enterpriseSlug }) => {
                 ),
                 accessor: 'isMultiPlanEligible',
                 Cell: PoolStatusCell,
+                // react-table's default `alphanumeric` comparator stringifies booleans to '', which would leave
+                // the column unsorted; `basic` compares them directly so plans group by pool membership.
+                sortType: 'basic',
               },
               {
                 Header: intl.formatMessage(messages.expiresColumn),
