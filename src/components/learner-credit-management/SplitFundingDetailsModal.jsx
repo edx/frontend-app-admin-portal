@@ -70,7 +70,7 @@ const SplitFundingDetailsModal = ({
             {breakdown.legs.map(leg => (
               <li key={leg.key} className="d-flex justify-content-between align-items-center mb-2">
                 <Stack direction="horizontal" gap={2}>
-                  <span>{budgetNamesById[leg.subsidyAccessPolicyUuid] || leg.budgetName || unknownBudgetName}</span>
+                  <span>{budgetNamesById[leg.subsidyAccessPolicyUuid] || unknownBudgetName}</span>
                   {leg.reversed && (
                     <Badge variant="success">
                       <FormattedMessage
@@ -134,7 +134,6 @@ SplitFundingDetailsModal.propTypes = {
     legs: PropTypes.arrayOf(PropTypes.shape({
       key: PropTypes.string.isRequired,
       subsidyAccessPolicyUuid: PropTypes.string,
-      budgetName: PropTypes.string,
       amount: PropTypes.number.isRequired,
       reversed: PropTypes.bool,
     })).isRequired,

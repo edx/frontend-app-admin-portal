@@ -35,6 +35,7 @@ const AllocateLearningBudgetsFlow = ({
   intl,
   isMultiPlanFundingEnabled,
   isOnBudgetPage,
+  isPolicyBudget,
   policyType,
   setCurrentStep,
   targetSelector,
@@ -42,6 +43,7 @@ const AllocateLearningBudgetsFlow = ({
   intl: any;
   isMultiPlanFundingEnabled: boolean;
   isOnBudgetPage: boolean;
+  isPolicyBudget: boolean;
   hasSpentTransactions: boolean;
   hasContentAssignments: boolean;
   policyType: string;
@@ -70,11 +72,12 @@ const AllocateLearningBudgetsFlow = ({
     );
   };
 
-  // Multi-plan learner credit: no extra tour step. When the flag is on and the Spent table's "Funded From" column is
-  // rendered, the existing Spent-table step (assignment budgets) and Activity step (browse & enroll budgets) also
-  // explain split funding. Otherwise the original copy is used.
-  const showFundedFromCopy = isMultiPlanFundingEnabled
-    && !!global.document?.querySelector(`#${ALLOCATE_LEARNING_BUDGETS_TARGETS.BUDGET_SPENT_FUNDED_FROM}`);
+  // Multi-plan learner credit: no extra tour step. When the Spent table's "Funded From" column is shown, the
+  // existing Spent-table step (assignment budgets) and Activity step (browse & enroll budgets) also explain split
+  // funding. Otherwise the original copy is used. This mirrors the column's own condition in
+  // `LearnerCreditAllocationTable` (flag + a subsidy access policy budget) rather than looking the header up in the
+  // DOM, which would depend on whether the table had rendered yet.
+  const showFundedFromCopy = isMultiPlanFundingEnabled && isPolicyBudget;
   const spentTableStepBody = intl.formatMessage(
     showFundedFromCopy
       ? messages.allocateLearningBudgetStepSevenAssignmentFundedFrom
@@ -330,6 +333,10 @@ const useAllocateLearningBudgetsFlow = (props: CreateTourFlowsProps): Array<Tour
   const hasContentAssignments = budgetActivityOverview?.contentAssignments?.count > 0;
   const budgetUuid = params['*'];
   const isOnBudgetPage = !!budgetUuid;
+  // The Spent table's "Funded From" column renders for subsidy access policy budgets, not enterprise offers
+  // (`useBudgetId` tells them apart by whether the budget id is a UUID). This is the same budget the flow already
+  // derives `policyType` from, so the tour copy and the column agree without consulting the DOM.
+  const isPolicyBudget = !!subsidyAccessPolicy;
 
   return AllocateLearningBudgetsFlow({
     ...props,
@@ -338,6 +345,7 @@ const useAllocateLearningBudgetsFlow = (props: CreateTourFlowsProps): Array<Tour
     hasContentAssignments,
     isMultiPlanFundingEnabled,
     isOnBudgetPage,
+    isPolicyBudget,
     policyType,
   });
 };

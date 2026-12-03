@@ -329,7 +329,6 @@ describe('useAllocateLearningBudgetsFlow', () => {
         contentAssignmentsCount,
       }) => {
         useIsMultiPlanFundingEnabled.mockReturnValue(true);
-        renderFundedFromColumn();
         useBudgetDetailActivityOverview.mockReturnValue({
           data: { spentTransactions: { count: 1 }, contentAssignments: { count: contentAssignmentsCount } },
         });
@@ -341,14 +340,23 @@ describe('useAllocateLearningBudgetsFlow', () => {
         expect(bodyFor(result.current, '#spent-budget-table')).toBe(SPENT_FUNDED_FROM_COPY);
       });
 
-      it.each([
-        { isMultiPlanFundingEnabled: false, columnRendered: true },
-        { isMultiPlanFundingEnabled: true, columnRendered: false },
-      ])('keeps the original Spent table copy otherwise (%p)', ({ isMultiPlanFundingEnabled, columnRendered }) => {
-        useIsMultiPlanFundingEnabled.mockReturnValue(isMultiPlanFundingEnabled);
-        if (columnRendered) {
-          renderFundedFromColumn();
-        }
+      // The copy follows the flag and the budget type, like the column itself, rather than whether the Spent
+      // table has painted the header yet.
+      it('explains Funded From even before the Spent table has rendered', () => {
+        useIsMultiPlanFundingEnabled.mockReturnValue(true);
+        useBudgetDetailActivityOverview.mockReturnValue({
+          data: { spentTransactions: { count: 1 }, contentAssignments: { count: 1 } },
+        });
+
+        const { result } = renderHookWithProviders(() => useAllocateLearningBudgetsFlow(props));
+
+        expect(document.querySelector('#spent-budget-funded-from')).toBeNull();
+        expect(bodyFor(result.current, '#spent-budget-table')).toBe(SPENT_FUNDED_FROM_COPY);
+      });
+
+      it('keeps the original Spent table copy when the flag is off, even with the column on the page', () => {
+        useIsMultiPlanFundingEnabled.mockReturnValue(false);
+        renderFundedFromColumn();
         useBudgetDetailActivityOverview.mockReturnValue({
           data: { spentTransactions: { count: 1 }, contentAssignments: { count: 1 } },
         });
@@ -370,24 +378,20 @@ describe('useAllocateLearningBudgetsFlow', () => {
         });
       });
 
-      it('explains Funded From in the existing Activity step when the flag is on and the column is rendered', () => {
+      it('explains Funded From in the existing Activity step when the flag is on', () => {
         useIsMultiPlanFundingEnabled.mockReturnValue(true);
-        renderFundedFromColumn();
 
         const { result } = renderHookWithProviders(() => useAllocateLearningBudgetsFlow(props));
 
+        // The copy does not wait for the Spent table to paint the "Funded From" header.
+        expect(document.querySelector('#spent-budget-funded-from')).toBeNull();
         expect(result.current).toHaveLength(length);
         expect(bodyFor(result.current, '#track-budget-activity')).toBe(BNE_ACTIVITY_FUNDED_FROM_COPY);
       });
 
-      it.each([
-        { isMultiPlanFundingEnabled: false, columnRendered: true },
-        { isMultiPlanFundingEnabled: true, columnRendered: false },
-      ])('keeps the original Activity copy otherwise (%p)', ({ isMultiPlanFundingEnabled, columnRendered }) => {
-        useIsMultiPlanFundingEnabled.mockReturnValue(isMultiPlanFundingEnabled);
-        if (columnRendered) {
-          renderFundedFromColumn();
-        }
+      it('keeps the original Activity copy when the flag is off, even with the column on the page', () => {
+        useIsMultiPlanFundingEnabled.mockReturnValue(false);
+        renderFundedFromColumn();
 
         const { result } = renderHookWithProviders(() => useAllocateLearningBudgetsFlow(props));
 

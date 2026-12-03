@@ -129,6 +129,19 @@ describe('<SettingsTabs />', () => {
     expect(screen.queryByText('Single Sign On (SSO)')).not.toBeInTheDocument();
   });
 
+  // The fallback is not specific to any one tab: any URL naming a tab that isn't rendered (a tab behind a disabled
+  // feature flag, or a typo) selects the first available tab instead of leaving an empty content area.
+  test.each([
+    ['a tab hidden behind a disabled feature flag', 'sso'],
+    ['a tab that does not exist at all', 'not_a_real_tab'],
+  ])('falls back to the first tab for %s', (_label, tabSegment) => {
+    features.FEATURE_SSO_SETTINGS_TAB = false;
+    render(<SettingsTabsWithRouter initialEntries={[`/sluggy/admin/settings/${tabSegment}`]} />);
+
+    expect(screen.getByRole('tab', { name: 'Configure Access' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByText('Single Sign On (SSO)')).not.toBeInTheDocument();
+  });
+
   test('Appearance tab is not rendered if FEATURE_SETTING_PAGE_APPEARANCE_TAB = false', () => {
     features.SETTINGS_PAGE_APPEARANCE_TAB = false;
     render(<SettingsTabsWithRouter />);

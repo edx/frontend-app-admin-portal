@@ -1095,11 +1095,6 @@ describe('transformUtilizationTableSubsidyTransactionResults (multi-plan split f
 });
 
 describe('getSplitFundingBreakdown', () => {
-  const budgetNamesById = {
-    'policy-a': 'LC Executive Education',
-    'policy-b': 'BNR OCM only',
-  };
-
   it.each([
     null,
     undefined,
@@ -1107,10 +1102,10 @@ describe('getSplitFundingBreakdown', () => {
     { legs: [] },
     { legs: [{ legOrder: 1, subsidyAccessPolicyUuid: 'policy-a', quantity: -1000 }] },
   ])('returns null when the transaction is not split across budgets (%p)', (splitFunding) => {
-    expect(getSplitFundingBreakdown(splitFunding, budgetNamesById)).toBeNull();
+    expect(getSplitFundingBreakdown(splitFunding)).toBeNull();
   });
 
-  it('orders legs by leg order, resolves budget names and converts cents to dollars', () => {
+  it('orders legs by leg order and converts cents to dollars', () => {
     const breakdown = getSplitFundingBreakdown({
       totalQuantity: 190000,
       legs: [
@@ -1121,29 +1116,29 @@ describe('getSplitFundingBreakdown', () => {
           legOrder: 1, transactionUuid: 'txn-a', subsidyAccessPolicyUuid: 'policy-a', quantity: -120000, reversed: false,
         },
       ],
-    }, budgetNamesById);
+    });
     expect(breakdown).toEqual({
       legs: [
         {
-          key: 'txn-a', subsidyAccessPolicyUuid: 'policy-a', budgetName: 'LC Executive Education', amount: 1200, reversed: false,
+          key: 'txn-a', subsidyAccessPolicyUuid: 'policy-a', amount: 1200, reversed: false,
         },
         {
-          key: 'txn-b', subsidyAccessPolicyUuid: 'policy-b', budgetName: 'BNR OCM only', amount: 700, reversed: true,
+          key: 'txn-b', subsidyAccessPolicyUuid: 'policy-b', amount: 700, reversed: true,
         },
       ],
       total: 1900,
     });
   });
 
-  it('falls back to a null budget name and a summed total when data is missing', () => {
+  it('keys legs without a transaction UUID by policy and leg order, and sums the total when it is missing', () => {
     const breakdown = getSplitFundingBreakdown({
       legs: [
         { legOrder: 1, subsidyAccessPolicyUuid: 'policy-a', quantity: 23000 },
         { legOrder: 2, subsidyAccessPolicyUuid: 'unknown-policy', quantity: 32000 },
       ],
-    }, budgetNamesById);
+    });
     expect(breakdown.legs[1]).toEqual({
-      key: 'unknown-policy-2', subsidyAccessPolicyUuid: 'unknown-policy', budgetName: null, amount: 320, reversed: false,
+      key: 'unknown-policy-2', subsidyAccessPolicyUuid: 'unknown-policy', amount: 320, reversed: false,
     });
     expect(breakdown.total).toEqual(550);
   });

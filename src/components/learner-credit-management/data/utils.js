@@ -152,14 +152,15 @@ export const transformUtilizationTableSubsidyTransactionResults = results => res
 /**
  * Builds the per-budget breakdown for a split-funded spent transaction.
  *
- * @param {object} splitFunding The `splitFunding` field of a transformed spent table row.
- * @param {object} budgetNamesById Map of subsidy access policy UUID to budget display name.
+ * Budget names aren't resolved here: callers look them up by UUID with `useSubsidyAccessPolicyNames`, so that
+ * budgets which are no longer active still show a name.
  *
- * @returns {object|null} `{ legs: [{ key, subsidyAccessPolicyUuid, budgetName, amount, reversed }], total }` with
- *   amounts in dollars,
- *   or null when the transaction was not funded by more than one budget.
+ * @param {object} splitFunding The `splitFunding` field of a transformed spent table row.
+ *
+ * @returns {object|null} `{ legs: [{ key, subsidyAccessPolicyUuid, amount, reversed }], total }` with amounts in
+ *   dollars, or null when the transaction was not funded by more than one budget.
  */
-export const getSplitFundingBreakdown = (splitFunding, budgetNamesById = {}) => {
+export const getSplitFundingBreakdown = (splitFunding) => {
   if (!splitFunding?.legs || splitFunding.legs.length < 2) {
     return null;
   }
@@ -168,7 +169,6 @@ export const getSplitFundingBreakdown = (splitFunding, budgetNamesById = {}) => 
     .map(leg => ({
       key: leg.transactionUuid || `${leg.subsidyAccessPolicyUuid}-${leg.legOrder}`,
       subsidyAccessPolicyUuid: leg.subsidyAccessPolicyUuid,
-      budgetName: budgetNamesById[leg.subsidyAccessPolicyUuid] || null,
       amount: Math.abs(leg.quantity) / 100,
       reversed: !!leg.reversed,
     }));
