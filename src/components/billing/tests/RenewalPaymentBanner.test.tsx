@@ -297,6 +297,18 @@ describe('RenewalPaymentBanner', () => {
       expect(screen.queryByTestId('renewal-payment-banner')).not.toBeInTheDocument();
     });
 
+    it.each([
+      ['the new term end', { currentPeriodEnd: null }],
+      ['the renewal date', { renewalPayment: { ...recoveredPayment, renewalDate: undefined } }],
+    ])('renders nothing, and is not marked seen, without %s', (_, overrides) => {
+      setupMocks({ status: 'active', renewalPayment: recoveredPayment, ...overrides });
+
+      renderBanner();
+
+      expect(screen.queryByTestId('renewal-payment-banner')).not.toBeInTheDocument();
+      expect(Object.keys(globalThis.localStorage)).toHaveLength(0);
+    });
+
     it('can be dismissed', async () => {
       const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
       setupMocks({ status: 'active', renewalPayment: recoveredPayment });

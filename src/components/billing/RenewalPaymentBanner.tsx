@@ -74,8 +74,11 @@ const RenewalPaymentBannerContent = ({ enterpriseId, enterpriseSlug }: RenewalPa
   });
 
   // Success shows once per renewal: decided when it first appears, then remembered in localStorage.
+  // It needs both term dates; without them it isn't shown, or marked as seen.
   const [showSuccess, setShowSuccess] = useState(false);
-  const successSeenKey = renewalPayment
+  const hasSuccessDates = !!formatUnixTimestamp(renewalPayment?.renewalDate, intl.locale)
+    && !!formatUnixTimestamp(subscription?.currentPeriodEnd, intl.locale);
+  const successSeenKey = renewalPayment && hasSuccessDates
     ? getRenewalPaymentSuccessSeenKey(enterpriseId, renewalPayment.renewalDate)
     : null;
   useEffect(() => {
@@ -105,7 +108,7 @@ const RenewalPaymentBannerContent = ({ enterpriseId, enterpriseSlug }: RenewalPa
     : planTypeLabel;
 
   if (bannerState === RENEWAL_PAYMENT_BANNER_STATES.SUCCESS) {
-    if (!showSuccess) {
+    if (!showSuccess || !hasSuccessDates) {
       return null;
     }
     return (

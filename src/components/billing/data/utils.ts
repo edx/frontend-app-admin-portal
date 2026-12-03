@@ -124,12 +124,19 @@ export const DATE_FORMAT: Intl.DateTimeFormatOptions = { year: 'numeric', month:
 
 /**
  * Formats a Unix timestamp (seconds), as the billing API sends them, in the given locale.
+ * Returns '' for a missing or invalid timestamp: `new Date(undefined)` makes `format` throw, and `null` would
+ * show January 1, 1970.
  */
 export const formatUnixTimestamp = (
-  timestamp: number,
+  timestamp: number | null | undefined,
   locale: string,
   options: Intl.DateTimeFormatOptions = DATE_FORMAT,
-): string => new Intl.DateTimeFormat(locale, options).format(new Date(timestamp * 1000));
+): string => {
+  if (typeof timestamp !== 'number' || !Number.isFinite(timestamp) || timestamp <= 0) {
+    return '';
+  }
+  return new Intl.DateTimeFormat(locale, options).format(new Date(timestamp * 1000));
+};
 
 /** Whether a billing subscription's product type is Essentials (case-insensitive). */
 export const isEssentialsProductType = (productType?: string | null): boolean => (

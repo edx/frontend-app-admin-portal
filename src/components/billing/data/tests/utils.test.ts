@@ -140,6 +140,15 @@ describe('formatUnixTimestamp', () => {
     expect(formatUnixTimestamp(timestamp, 'en', { year: 'numeric', month: 'short', day: 'numeric' }))
       .toBe('Dec 7, 2026');
   });
+
+  it.each([
+    ['undefined', undefined],
+    ['null', null],
+    ['NaN', NaN],
+    ['zero', 0],
+  ])('returns an empty string for %s instead of throwing or showing 1970', (_, value) => {
+    expect(formatUnixTimestamp(value, 'en')).toBe('');
+  });
 });
 
 describe('isEssentialsProductType / getSubscriptionTypeLabelMessage', () => {
