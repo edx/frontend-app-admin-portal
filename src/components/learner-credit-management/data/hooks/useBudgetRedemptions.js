@@ -15,6 +15,7 @@ import {
   transformUtilizationTableSubsidyTransactionResults,
 } from '../utils';
 import useSubsidyAccessPolicy from './useSubsidyAccessPolicy';
+import useIsMultiPlanFundingEnabled from './useIsMultiPlanFundingEnabled';
 import EVENT_NAMES from '../../../../eventTracking';
 
 const applySortByToOptions = (sortBy, options) => {
@@ -60,6 +61,7 @@ const useBudgetRedemptions = (
     results: [],
   });
   const { data: subsidyAccessPolicy } = useSubsidyAccessPolicy(budgetId);
+  const isMultiPlanFundingEnabled = useIsMultiPlanFundingEnabled();
 
   const fetchBudgetRedemptions = useCallback((args) => {
     const fetch = async () => {
@@ -88,9 +90,12 @@ const useBudgetRedemptions = (
         let data;
         let transformedTableResults;
         if (shouldFetchSubsidyTransactions) {
+          const transactionOptions = isMultiPlanFundingEnabled
+            ? { ...options, includeSplitFunding: true }
+            : options;
           const response = await SubsidyApiService.fetchCustomerTransactions(
             subsidyAccessPolicy?.subsidyUuid,
-            options,
+            transactionOptions,
           );
           data = camelCaseObject(response.data);
           transformedTableResults = transformUtilizationTableSubsidyTransactionResults(data.results);
@@ -138,6 +143,7 @@ const useBudgetRedemptions = (
     budgetId,
     shouldTrackFetchEvents,
     subsidyAccessPolicy?.subsidyUuid,
+    isMultiPlanFundingEnabled,
   ]);
 
   const debouncedFetchBudgetRedemptions = useMemo(
