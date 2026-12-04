@@ -10,7 +10,7 @@ import {
 import CancelSubscriptionSuccessToast from './CancelSubscriptionSuccessToast';
 import ReinstateSubscriptionSuccessToast from './ReinstateSubscriptionSuccessToast';
 import SubscriptionErrorToast from './SubscriptionErrorToast';
-import { SUBSCRIPTION_TYPE_LABEL_MAP } from '../subscriptions/data/constants';
+import { formatUnixTimestamp, getSubscriptionTypeLabelMessage } from './data/utils';
 import { features } from '../../config';
 
 /**
@@ -45,17 +45,9 @@ const SubscriptionLifecycle = ({
   }
 
   /**
-   * Format date using Intl.DateTimeFormat with user's locale
-   * Format: "MMMM DD, YYYY" (e.g., "January 15, 2024")
+   * Format date in the user's locale, e.g. "January 5, 2024" (same format as RenewalPaymentBanner)
    */
-  const formatDate = (timestamp: number) => {
-    const date = new Date(timestamp * 1000); // Convert Unix timestamp to milliseconds
-    return new Intl.DateTimeFormat(intl.locale, {
-      year: 'numeric',
-      month: 'long',
-      day: '2-digit',
-    }).format(date);
-  };
+  const formatDate = (timestamp: number) => formatUnixTimestamp(timestamp, intl.locale);
 
   /**
    * Format currency amount using Intl.NumberFormat with user's locale
@@ -125,11 +117,7 @@ const SubscriptionLifecycle = ({
 
   const formattedAmount = formatAmount(yearlyAmount, currency);
   const formattedPeriodEnd = formatDate(currentPeriodEnd);
-  const normalizedProductType = productType?.toLowerCase();
-  const subscriptionTypeMessage = normalizedProductType === 'essentials'
-    ? SUBSCRIPTION_TYPE_LABEL_MAP.essentials
-    : SUBSCRIPTION_TYPE_LABEL_MAP.teams;
-  const subscriptionTypeLabel = intl.formatMessage(subscriptionTypeMessage);
+  const subscriptionTypeLabel = intl.formatMessage(getSubscriptionTypeLabelMessage(productType));
   // Behind ENABLE_SSP_PAID_RENEWAL; with it off, the old UI is shown.
   const isSspPaidRenewalEnabled = features.ENABLE_SSP_PAID_RENEWAL;
   // Once the period end has passed, the cancellation is no longer pending.
