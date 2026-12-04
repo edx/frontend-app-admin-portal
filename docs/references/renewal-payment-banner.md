@@ -37,6 +37,8 @@ The backend returns the `past_due` subscription only during a renewal grace peri
 `getRenewalPaymentBannerState` in `src/components/billing/data/utils.ts` decides the state from the current time.
 `useRenewalPaymentBannerState` (in `RenewalPaymentBanner.tsx`) wraps it with a timer for the next threshold (the 48-hour mark, then
 `grace_period_ends_at`), so a tab left open moves from Warning to Danger and then hides without a refetch.
+All thresholds use the admin's computer clock: a wrong clock shows Danger, or hides the banner, early or late. The
+backend stops sending `grace_period` once the grace period ends, so the next refetch corrects it.
 
 | API `state` | Time | Banner | Dismissible |
 | --- | --- | --- | --- |
@@ -63,6 +65,8 @@ The backend returns the `past_due` subscription only during a renewal grace peri
 - The plan name is "Teams", or "Essentials {academyName}" so admins with more than one plan know which one failed.
 - "Shown once" is per browser: the first time Success renders, a `renewalPaymentSuccessSeen:<enterpriseId>:<renewalDate>`
   key is written to `localStorage`. The backend stops sending `recovered` a week after the grace period ends.
+  If storage is unavailable (e.g. blocked by the browser), the key isn't saved, so Success shows on every load
+  until then.
 - The Billing page hides its generic past-due alert while the banner shows Warning or Danger. The backend doesn't
   send `past_due` outside a grace period.
 

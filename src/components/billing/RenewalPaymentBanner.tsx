@@ -36,21 +36,23 @@ interface RenewalPaymentBannerProps {
 /**
  * The banner state, kept current while the page stays open: re-renders at the 48-hour mark and again when the
  * grace period ends, since the banner stays mounted across routes and a refetch with the same data doesn't
- * re-render it. No dependency list on purpose: after each timed re-render it schedules the next threshold.
+ * re-render it. The clock is read once per render, so the state shown and the next threshold scheduled always
+ * agree; if the threshold passes before the effect runs, the delay is negative and the timer fires at once.
  * The delay is capped at the most `setTimeout` honors; a far-off threshold from bad data would otherwise fire at
- * once and loop. When capped, the timer fires early, finds nothing changed and schedules again.
+ * once and loop. When capped, the timer fires early, finds nothing changed and (through `tick`) schedules again.
  */
 const useRenewalPaymentBannerState = (renewalPayment: RenewalPayment | null | undefined) => {
-  const [, rerender] = useReducer((count: number) => count + 1, 0);
+  const [tick, rerender] = useReducer((count: number) => count + 1, 0);
+  const now = Date.now();
+  const nextChange = getNextRenewalPaymentBannerChange(renewalPayment, now);
   useEffect(() => {
-    const nextChange = getNextRenewalPaymentBannerChange(renewalPayment);
     if (nextChange === null) {
       return undefined;
     }
     const timeoutId = setTimeout(rerender, Math.min(nextChange - Date.now(), MAX_TIMEOUT_DELAY_MS));
     return () => clearTimeout(timeoutId);
-  });
-  return getRenewalPaymentBannerState(renewalPayment);
+  }, [nextChange, tick]);
+  return getRenewalPaymentBannerState(renewalPayment, now);
 };
 
 // The grace period ends at a set time (renewal time plus 7 days), so its deadline shows the time too.
@@ -70,9 +72,16 @@ const RenewalPaymentBannerContent = ({ enterpriseId, enterpriseSlug }: RenewalPa
 
   // Only the Warning copy names the card, and only when the subscription has its own (see below).
   const shouldNameCard = bannerState === RENEWAL_PAYMENT_BANNER_STATES.WARNING && !!renewalPayment?.paymentMethodId;
-  const { data: paymentMethods, isLoading: isLoadingPaymentMethods } = usePaymentMethods(enterpriseId, {
-    enabled: shouldNameCard,
-  });
+  const {
+    data: paymentMethods,
+    isLoading: isLoadingPaymentMethods,
+    isFetched: isPaymentMethodsFetched,
+    failureCount: paymentMethodsFailureCount,
+  } = usePaymentMethods(enterpriseId, { enabled: shouldNameCard });
+  // Hold only for the first attempt: retries and refetches after a failure also report isLoading (the query has
+  // no data), and holding through those would hide the Warning for seconds, and again on every window focus.
+  const isAwaitingCard = shouldNameCard && isLoadingPaymentMethods
+    && !isPaymentMethodsFetched && !paymentMethodsFailureCount;
 
   // Success shows once per renewal: decided when it first appears, then remembered in localStorage.
   // It needs both term dates; without them it isn't shown, or marked as seen.
@@ -151,8 +160,8 @@ const RenewalPaymentBannerContent = ({ enterpriseId, enterpriseSlug }: RenewalPa
 
   // Hold the Warning until the card is known, so its text doesn't change while the admin reads it (and the
   // alert isn't announced twice). A disabled query also reports isLoading in React Query v4, hence shouldNameCard.
-  // If the request fails, the Warning shows with the generic "your payment method".
-  if (!isGracePeriod || (shouldNameCard && isLoadingPaymentMethods)) {
+  // If the first attempt fails, the Warning shows with the generic "your payment method".
+  if (!isGracePeriod || isAwaitingCard) {
     return null;
   }
 

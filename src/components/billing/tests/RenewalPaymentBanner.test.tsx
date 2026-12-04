@@ -199,6 +199,18 @@ describe('RenewalPaymentBanner', () => {
       expect(screen.getByText(/We couldn't charge your payment method for your Teams renewal/)).toBeInTheDocument();
     });
 
+    it.each([
+      ['while retrying after a failure', { failureCount: 1, isFetched: false }],
+      ['while refetching after a failed request, e.g. on window focus', { failureCount: 0, isFetched: true }],
+    ])('shows the generic copy %s, instead of hiding', (_, queryState) => {
+      setupMocks({ renewalPayment: gracePeriodPayment(5) });
+      (hooks.usePaymentMethods as jest.Mock).mockReturnValue({ data: undefined, isLoading: true, ...queryState });
+
+      renderBanner();
+
+      expect(screen.getByText(/We couldn't charge your payment method for your Teams renewal/)).toBeInTheDocument();
+    });
+
     it('does not wait when it does not name a card', () => {
       // A disabled query reports isLoading in React Query v4.
       setupMocks({ renewalPayment: gracePeriodPayment(5, null) });
@@ -287,6 +299,22 @@ describe('RenewalPaymentBanner', () => {
       act(() => { jest.advanceTimersByTime(48 * HOUR_MS); });
       expect(screen.queryByTestId('renewal-payment-banner')).not.toBeInTheDocument();
     });
+  });
+
+  it('moves to Danger when the 48-hour mark passes between render and the timer being set', () => {
+    // Render 1 ms before the mark; by the time the effect reads the clock, the mark has passed.
+    setupMocks({ renewalPayment: { ...gracePeriodPayment(2), gracePeriodEndsAt: (NOW + 48 * HOUR_MS + 1) / 1000 } });
+    let calls = 0;
+    const dateNowSpy = jest.spyOn(Date, 'now').mockImplementation(() => {
+      calls += 1;
+      return calls === 1 ? NOW : NOW + 2;
+    });
+
+    renderBanner();
+    dateNowSpy.mockRestore();
+    act(() => { jest.advanceTimersByTime(2); });
+
+    expect(screen.getByRole('alert')).toHaveClass('alert-danger');
   });
 
   it('caps the timer delay for a far-off grace period end, so it does not loop', () => {
