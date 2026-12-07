@@ -755,7 +755,11 @@ function removeStringsFromListCaseInsensitive(list, stringsToRemove) {
  *  Value to save
  */
 const saveToLocalStorage = (key, value) => {
-  localStorage.setItem(key, JSON.stringify(value));
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch (error) {
+    // Storage unavailable (e.g. private mode or quota exceeded): the value isn't saved.
+  }
 };
 
 /**
@@ -763,11 +767,16 @@ const saveToLocalStorage = (key, value) => {
  * @param {string} key
  *  Key to retrieve the value from
  * @returns {any}
- *  Value stored under the key, or null if not found
+ *  Value stored under the key, or null if not found, unreadable or not valid JSON
  */
 const getFromLocalStorage = (key) => {
-  const savedValue = localStorage.getItem(key);
-  return savedValue ? JSON.parse(savedValue) : null;
+  try {
+    const savedValue = localStorage.getItem(key);
+    return savedValue ? JSON.parse(savedValue) : null;
+  } catch (error) {
+    // Storage unavailable, or a value that isn't valid JSON.
+    return null;
+  }
 };
 
 /**

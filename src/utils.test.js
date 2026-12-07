@@ -320,6 +320,11 @@ describe('utils', () => {
         saveToLocalStorage('testKey', testObject);
         expect(localStorage.setItem).toHaveBeenCalledWith('testKey', JSON.stringify(testObject));
       });
+
+      it('does not throw when localStorage throws', () => {
+        localStorage.setItem.mockImplementation(() => { throw new Error('QuotaExceededError'); });
+        expect(() => saveToLocalStorage('testKey', 'testValue')).not.toThrow();
+      });
     });
 
     describe('getFromLocalStorage', () => {
@@ -339,6 +344,16 @@ describe('utils', () => {
         const result = getFromLocalStorage('nonExistentKey');
 
         expect(result).toBeNull();
+      });
+
+      it('returns null when the stored value is not valid JSON', () => {
+        localStorage.getItem.mockReturnValue('{not json');
+        expect(getFromLocalStorage('testKey')).toBeNull();
+      });
+
+      it('returns null when localStorage throws', () => {
+        localStorage.getItem.mockImplementation(() => { throw new Error('SecurityError'); });
+        expect(getFromLocalStorage('testKey')).toBeNull();
       });
     });
   });

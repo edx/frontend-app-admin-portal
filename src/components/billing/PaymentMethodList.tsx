@@ -14,6 +14,7 @@ import { CreditCard, MoreVert } from '@openedx/paragon/icons';
 import { FormattedMessage } from '@edx/frontend-platform/i18n';
 
 import { usePaymentMethods } from './data/hooks';
+import { formatCardBrand } from './data/utils';
 
 interface PaymentMethodListProps {
   enterpriseUuid: string;
@@ -23,7 +24,7 @@ interface PaymentMethodListProps {
   isSettingDefault?: boolean;
 }
 
-interface PaymentMethod {
+export interface PaymentMethod {
   id: string;
   type: 'card';
   last4?: string;
@@ -126,7 +127,7 @@ const PaymentMethodList = ({
     // Get payment method details
     const icon = CreditCard;
     const lastFour = method.last4 || '';
-    const brand = method.brand ? method.brand.charAt(0).toUpperCase() + method.brand.slice(1) : 'Card';
+    const brand = formatCardBrand(method.brand);
     let expiration = '';
 
     if (method.expMonth && method.expYear) {
