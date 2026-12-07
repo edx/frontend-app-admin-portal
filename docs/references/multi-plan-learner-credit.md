@@ -101,7 +101,7 @@ The opt-in UI also needs `enable_multi_plan_funding: true` in the enterprise-acc
 
 - Backend: add `is_multi_plan_eligible` to the policy serializer (ENT-12435) and ship the
   `PATCH .../multi-plan-funding/` endpoint (ENT-12444). **Nothing in the frontend enforces waiting for these.**
-  The Settings tab shows as soon as the frontend flag and the customer'''s `enable_multi_plan_funding` switch
+  The Settings tab shows as soon as the frontend flag and the customer’s `enable_multi_plan_funding` switch
   (enterprise-access#424) are both on — that switch does not depend on ENT-12435/ENT-12444. Turning a customer on
   before they ship means every plan shows "Not in Pool" (field missing) and Save fails with the generic error
   (endpoint missing). Do not turn a customer on until both land.
