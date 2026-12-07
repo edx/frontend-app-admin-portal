@@ -33,6 +33,7 @@ const past = dayjs().subtract(1, 'year').toISOString();
 
 const makePolicy = (overrides = {}) => ({
   uuid: 'a1b2c3d4-0000-4000-8000-000000000001',
+  enterprise_customer_uuid: enterpriseId,
   display_name: 'Lakshy Team BNR',
   policy_type: 'PerLearnerSpendCreditAccessPolicy',
   bnr_enabled: false,
@@ -41,6 +42,7 @@ const makePolicy = (overrides = {}) => ({
   is_multi_plan_eligible: false,
   subsidy_active_datetime: past,
   subsidy_expiration_datetime: future,
+  spend_limit: 4000000,
   aggregates: { spend_available_usd: 23791, amount_redeemed_usd: 209, amount_allocated_usd: 0 },
   ...overrides,
 });
@@ -185,6 +187,16 @@ describe('<MultiPlanFundingPlanPage />', () => {
     expect(EnterpriseAccessApiService.retrieveSubsidyAccessPolicy).not.toHaveBeenCalled();
   });
 
+  it('renders the not found page when the plan belongs to a different enterprise', async () => {
+    EnterpriseAccessApiService.retrieveSubsidyAccessPolicy.mockResolvedValue({
+      data: makePolicy({ enterprise_customer_uuid: 'some-other-enterprise-uuid' }),
+    });
+    renderPage();
+
+    expect(await screen.findByText('404')).toBeInTheDocument();
+    expect(screen.queryByText('Funding Settings')).not.toBeInTheDocument();
+  });
+
   it('shows a loading state while the plan loads', () => {
     EnterpriseAccessApiService.retrieveSubsidyAccessPolicy.mockReturnValue(new Promise(() => {}));
     renderPage();
@@ -210,7 +222,7 @@ describe('<MultiPlanFundingPlanPage />', () => {
     renderPage();
 
     expect(await screen.findAllByText('Utilized $1,020')).not.toHaveLength(0);
-    expect(screen.getByText(/\$1,020 spent of \$40,000/)).toBeInTheDocument();
+    expect(screen.getByTestId('budget-detail-limit')).toHaveTextContent('$40,000 limit');
   });
 
   it('shows a Scheduled badge, not Active, for a plan that has not started yet', async () => {
@@ -247,9 +259,14 @@ describe('<MultiPlanFundingPlanPage />', () => {
 
   it('asks for confirmation before adding the plan to the pool, then saves and shows a toast', async () => {
     const user = userEvent.setup();
+    // The save invalidates the cached policy instead of merging the PATCH response into it, so the mock must
+    // reflect the save on refetch, the way the real backend would.
     EnterpriseAccessApiService.retrieveSubsidyAccessPolicy.mockResolvedValue({ data: makePolicy() });
-    EnterpriseAccessApiService.updateSubsidyAccessPolicyMultiPlanFunding.mockResolvedValue({
-      data: makePolicy({ is_multi_plan_eligible: true }),
+    EnterpriseAccessApiService.updateSubsidyAccessPolicyMultiPlanFunding.mockImplementation(async () => {
+      EnterpriseAccessApiService.retrieveSubsidyAccessPolicy.mockResolvedValue({
+        data: makePolicy({ is_multi_plan_eligible: true }),
+      });
+      return { data: makePolicy({ is_multi_plan_eligible: true }) };
     });
     renderPage();
 

@@ -3,13 +3,16 @@ import PropTypes from 'prop-types';
 import { connect } from 'react-redux';
 import { Link, useParams } from 'react-router-dom';
 import {
-  Alert, Badge, Breadcrumb, Card, Container, Form, ProgressBar, Skeleton, Stack, StatefulButton, Toast, useToggle,
+  Alert, Badge, Breadcrumb, Card, Container, Form, Skeleton, Stack, StatefulButton, Toast, useToggle,
 } from '@openedx/paragon';
 import { Error as ErrorIcon, Info } from '@openedx/paragon/icons';
 import { FormattedMessage, useIntl } from '@edx/frontend-platform/i18n';
 
 import NotFoundPage from '../../NotFoundPage';
-import { formatDate, formatPrice, useSubsidyAccessPolicy } from '../../learner-credit-management/data';
+import {
+  formatDate, useBudgetDetailHeaderData, useSubsidyAccessPolicy,
+} from '../../learner-credit-management/data';
+import BudgetDetail from '../../learner-credit-management/BudgetDetail';
 import {
   canJoinMultiPlanPool,
   isMultiPlanFundingDisabledError,
@@ -22,58 +25,29 @@ import MultiPlanFundingHelpLink from './MultiPlanFundingHelpLink';
 import { getMultiPlanFundingPlansPath } from './constants';
 import messages from './messages';
 
-const PlanStatusBadge = ({ plan }) => {
-  if (plan.isActive) {
-    return <Badge variant="success"><FormattedMessage {...messages.activeBadge} /></Badge>;
-  }
-  if (plan.isScheduled) {
-    return <Badge variant="secondary"><FormattedMessage {...messages.scheduledBadge} /></Badge>;
-  }
-  return <Badge variant="light"><FormattedMessage {...messages.inactiveBadge} /></Badge>;
-};
-
-PlanStatusBadge.propTypes = {
-  plan: PropTypes.shape({
-    isActive: PropTypes.bool.isRequired,
-    isScheduled: PropTypes.bool,
-  }).isRequired,
-};
-
-const PlanDetailsCard = ({ plan }) => {
+// Shares status and totals with the budget detail page (`useBudgetDetailHeaderData`, `BudgetDetail`) so the same
+// budget can't show a different status badge or an opposite-filled progress bar depending on which page is open.
+const PlanDetailsCard = ({ plan, policy }) => {
   const intl = useIntl();
-  const { total } = plan;
-  const percentSpent = total > 0 ? Math.min((plan.spent / total) * 100, 100) : 0;
+  const {
+    status, badgeVariant, term, date, budgetTotalSummary,
+  } = useBudgetDetailHeaderData({ intl, subsidyAccessPolicy: policy });
   return (
     <Card className="mb-4">
       <Card.Section>
         <Stack direction="horizontal" className="justify-content-between align-items-start mb-3">
           <h2 className="h3 mb-0">{plan.name}</h2>
-          <PlanStatusBadge plan={plan} />
+          <Badge variant={badgeVariant}>{status}</Badge>
         </Stack>
         <p className="mb-1"><FormattedMessage {...messages.planDetails} /></p>
-        <Stack direction="horizontal" className="justify-content-between align-items-end mb-2">
-          <span className="h1 mb-0">{formatPrice(plan.balance)}</span>
-          <span className="small text-monospace">
-            <FormattedMessage {...messages.utilized} values={{ amount: formatPrice(plan.spent) }} />
-          </span>
-        </Stack>
-        <ProgressBar
-          now={percentSpent}
-          variant="dark"
-          className="mb-2 multi-plan-progress-thick"
-          aria-label={intl.formatMessage(messages.utilized, { amount: formatPrice(plan.spent) })}
+        <BudgetDetail
+          available={budgetTotalSummary.available}
+          utilized={budgetTotalSummary.utilized}
+          limit={budgetTotalSummary.limit}
+          status={status}
         />
-        {plan.expires && (
-          <p className="small mb-0">
-            <FormattedMessage
-              {...messages.spentOfTotal}
-              values={{
-                spent: formatPrice(plan.spent),
-                total: formatPrice(total),
-                expirationDate: formatDate(plan.expires, 'MMMM D, YYYY'),
-              }}
-            />
-          </p>
+        {date && (
+          <p className="small mb-0 mt-2">{term} {formatDate(date, 'MMMM D, YYYY')}</p>
         )}
       </Card.Section>
     </Card>
@@ -83,13 +57,8 @@ const PlanDetailsCard = ({ plan }) => {
 PlanDetailsCard.propTypes = {
   plan: PropTypes.shape({
     name: PropTypes.string.isRequired,
-    balance: PropTypes.number.isRequired,
-    spent: PropTypes.number.isRequired,
-    total: PropTypes.number.isRequired,
-    isScheduled: PropTypes.bool,
-    expires: PropTypes.string,
-    isActive: PropTypes.bool.isRequired,
   }).isRequired,
+  policy: PropTypes.shape({}).isRequired,
 };
 
 /**
@@ -152,6 +121,12 @@ const MultiPlanFundingPlanPage = ({ enterpriseId, enterpriseSlug }) => {
     );
   }
 
+  // `planId` comes straight from the URL: without this check, an admin of multiple enterprises (or staff) could
+  // open another customer's budget by UUID while viewing this customer's portal and change its pool status.
+  if (policy.enterpriseCustomerUuid !== enterpriseId) {
+    return <NotFoundPage />;
+  }
+
   const plan = transformMultiPlanFundingPlan(policy);
   const canJoinPool = canJoinMultiPlanPool(policy);
   const hasChanges = isInPool !== savedValue;
@@ -180,7 +155,7 @@ const MultiPlanFundingPlanPage = ({ enterpriseId, enterpriseSlug }) => {
   return (
     <Container className="py-4" size="md">
       {breadcrumbs(plan.name)}
-      <PlanDetailsCard plan={plan} />
+      <PlanDetailsCard plan={plan} policy={policy} />
       <Card className="mb-4">
         <Card.Section>
           <h3 className="h4 mb-3"><FormattedMessage {...messages.fundingSettingsHeading} /></h3>

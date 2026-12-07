@@ -111,8 +111,10 @@ export const useMultiPlanFundingPlans = (enterpriseId: string, { enabled = true 
 });
 
 /**
- * Opts a budget in to or out of the multi-plan pool. On success, the budget detail cache is updated with the
- * returned policy and the plans list is refetched.
+ * Opts a budget in to or out of the multi-plan pool. On success, the budget detail cache and the plans list are
+ * both invalidated and refetched, rather than merging the PATCH response into the cache: the PATCH response isn'''t
+ * guaranteed to be shaped like the GET response (for example, it may omit aggregates), so merging it in could leave
+ * stale or wrong data behind for the budget detail page to read.
  */
 export const useUpdateMultiPlanFunding = (enterpriseId: string) => {
   const queryClient = useQueryClient();
@@ -124,15 +126,8 @@ export const useUpdateMultiPlanFunding = (enterpriseId: string) => {
       );
       return camelCaseObject(response.data) as SubsidyAccessPolicy;
     },
-    onSuccess: (updatedPolicy, { policyId, isMultiPlanEligible }) => {
-      queryClient.setQueryData(
-        learnerCreditManagementQueryKeys.budget(policyId),
-        (existing: SubsidyAccessPolicy | undefined) => (existing ? {
-          ...existing,
-          ...updatedPolicy,
-          isMultiPlanEligible: updatedPolicy?.isMultiPlanEligible ?? isMultiPlanEligible,
-        } : existing),
-      );
+    onSuccess: (_updatedPolicy, { policyId }) => {
+      queryClient.invalidateQueries({ queryKey: learnerCreditManagementQueryKeys.budget(policyId) });
       queryClient.invalidateQueries({ queryKey: multiPlanFundingQueryKeys.policies(enterpriseId) });
     },
   });

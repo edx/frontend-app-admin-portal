@@ -12,6 +12,7 @@ export type TopUpEligibility = {
 
 export type SubsidyAccessPolicy = {
   uuid: string;
+  enterpriseCustomerUuid?: string;
   displayName: string;
   isAssignable: boolean;
   policyType: string;
