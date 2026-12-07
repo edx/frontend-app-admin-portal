@@ -22,7 +22,7 @@ import {
   SPENT_TABLE_SEARCH_COLUMN_ACCESSOR,
   START_DATE_DEFAULT_TO_TODAY_THRESHOLD_DAYS,
 } from './constants';
-import { capitalizeFirstLetter } from '../../../utils';
+import { capitalizeFirstLetter, isAssignableSubsidyAccessPolicyType } from '../../../utils';
 
 /**
  * Transforms subsidy (offer or Subsidy) summary from API for display in the UI, guarding
@@ -143,7 +143,40 @@ export const transformUtilizationTableSubsidyTransactionResults = results => res
   uuid: result.uuid,
   // In the transaction list response, `parent_content_key` is the course key, and `content_key` is the course run key.
   courseKey: result.parentContentKey,
+  // Multi-plan learner credit: present (non-null) only when the enrollment was funded by more than one
+  // budget. Shape: { splitRecordUuid, state, totalQuantity, legs: [{ legOrder, subsidyAccessPolicyUuid,
+  // quantity, reversed, ... }] }. Quantities are in USD cents.
+  splitFunding: result.splitFunding ?? null,
 }));
+
+/**
+ * Builds the per-budget breakdown for a split-funded spent transaction.
+ *
+ * Budget names aren't resolved here: callers look them up by UUID with `useSubsidyAccessPolicyNames`, so that
+ * budgets which are no longer active still show a name.
+ *
+ * @param {object} splitFunding The `splitFunding` field of a transformed spent table row.
+ *
+ * @returns {object|null} `{ legs: [{ key, subsidyAccessPolicyUuid, amount, reversed }], total }` with amounts in
+ *   dollars, or null when the transaction was not funded by more than one budget.
+ */
+export const getSplitFundingBreakdown = (splitFunding) => {
+  if (!splitFunding?.legs || splitFunding.legs.length < 2) {
+    return null;
+  }
+  const legs = [...splitFunding.legs]
+    .sort((a, b) => a.legOrder - b.legOrder)
+    .map(leg => ({
+      key: leg.transactionUuid || `${leg.subsidyAccessPolicyUuid}-${leg.legOrder}`,
+      subsidyAccessPolicyUuid: leg.subsidyAccessPolicyUuid,
+      amount: Math.abs(leg.quantity) / 100,
+      reversed: !!leg.reversed,
+    }));
+  const total = splitFunding.totalQuantity !== undefined && splitFunding.totalQuantity !== null
+    ? Math.abs(splitFunding.totalQuantity) / 100
+    : legs.reduce((sum, leg) => sum + leg.amount, 0);
+  return { legs, total };
+};
 
 /**
  * Gets appropriate color variant for the annotated progress bar.
@@ -822,6 +855,23 @@ export const getAssignableCourseRuns = ({
  * @returns {boolean} True if the budget is retired or expired, false otherwise
  */
 export const isBudgetRetiredOrExpired = (status) => [BUDGET_STATUSES.retired, BUDGET_STATUSES.expired].includes(status);
+
+/**
+ * How much of a budget counts as utilized. Assignment and Browse & Request budgets also count the funds reserved
+ * for assignments / approved requests, because that money is no longer available to other learners; every other
+ * budget only counts what has actually been redeemed.
+ *
+ * Shared by the budget detail header (`useBudgetDetailHeaderData`) and the Settings > Multi-plan funding tab so
+ * both pages always report the same figure for the same budget.
+ *
+ * @param {Object} policy A subsidy access policy, with `aggregates`.
+ * @returns {number} The utilized amount, in USD.
+ */
+export const getBudgetUtilizedAmount = (policy) => {
+  const { amountRedeemedUsd = 0, amountAllocatedUsd = 0 } = policy?.aggregates || {};
+  const countsReservedFunds = isAssignableSubsidyAccessPolicyType(policy) || !!policy?.bnrEnabled;
+  return countsReservedFunds ? amountAllocatedUsd + amountRedeemedUsd : amountRedeemedUsd;
+};
 
 /**
  * Whether a budget should ask the top-up eligibility API about "Add funds" at all. Retired and
