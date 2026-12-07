@@ -9,6 +9,7 @@ import { renderWithRouter } from '@2uinc/frontend-enterprise-utils';
 import { axe } from 'jest-axe';
 import BillingPage from '../BillingPage';
 import * as hooks from '../data/hooks';
+import { features } from '../../../config';
 import { accessibilitySettings } from '../../../../tests/accessibility-settings';
 
 // Mock all the hooks
@@ -286,6 +287,63 @@ describe('BillingPage', () => {
       renderBillingPage();
 
       expect(screen.queryByText(/Your payment failed/i)).not.toBeInTheDocument();
+    });
+
+    describe('with a renewal payment (ENABLE_SSP_PAID_RENEWAL)', () => {
+      const DAY_SECONDS = 24 * 60 * 60;
+      // Relative to now, so the grace period doesn't run out as the calendar moves on.
+      const renewalPaymentEndingIn = (days, state = 'grace_period') => {
+        const gracePeriodEndsAt = Math.floor(Date.now() / 1000) + days * DAY_SECONDS;
+        return {
+          state,
+          renewalDate: gracePeriodEndsAt - 7 * DAY_SECONDS,
+          gracePeriodEndsAt,
+          paymentMethodId: null,
+        };
+      };
+      const pastDueWith = (renewalPayment) => ({ status: 'past_due', renewalPayment });
+
+      const originalSspPaidRenewal = features.ENABLE_SSP_PAID_RENEWAL;
+      beforeEach(() => { features.ENABLE_SSP_PAID_RENEWAL = true; });
+      afterEach(() => { features.ENABLE_SSP_PAID_RENEWAL = originalSspPaidRenewal; });
+
+      it.each([
+        ['Warning', 5],
+        ['Danger', 1],
+      ])('does not display the generic alert while RenewalPaymentBanner shows %s', (_, days) => {
+        setupMocks({ useSubscription: { data: pastDueWith(renewalPaymentEndingIn(days)), isLoading: false } });
+
+        renderBillingPage();
+
+        expect(screen.queryByText(/Your payment failed/i)).not.toBeInTheDocument();
+      });
+
+      it('displays the generic alert once the grace period has ended', () => {
+        setupMocks({ useSubscription: { data: pastDueWith(renewalPaymentEndingIn(-1)), isLoading: false } });
+
+        renderBillingPage();
+
+        expect(screen.getByText(/Your payment failed/i)).toBeInTheDocument();
+      });
+
+      it('displays the generic alert for a recovered renewal that is still past due', () => {
+        setupMocks({
+          useSubscription: { data: pastDueWith(renewalPaymentEndingIn(-3, 'recovered')), isLoading: false },
+        });
+
+        renderBillingPage();
+
+        expect(screen.getByText(/Your payment failed/i)).toBeInTheDocument();
+      });
+
+      it('still displays the generic alert with ENABLE_SSP_PAID_RENEWAL off', () => {
+        features.ENABLE_SSP_PAID_RENEWAL = false;
+        setupMocks({ useSubscription: { data: pastDueWith(renewalPaymentEndingIn(5)), isLoading: false } });
+
+        renderBillingPage();
+
+        expect(screen.getByText(/Your payment failed/i)).toBeInTheDocument();
+      });
     });
   });
 
