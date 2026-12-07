@@ -20,6 +20,8 @@ import StripeProvider from './StripeProvider';
 import SubscriptionLifecycle from './SubscriptionLifecycle';
 import TransactionHistory from './TransactionHistory';
 import Hero from '../Hero';
+import { getRenewalPaymentBannerState, isRenewalPaymentGracePeriodState } from './data/utils';
+import { features } from '../../config';
 
 interface BillingPageProps {
   enterpriseId: string;
@@ -74,8 +76,11 @@ const BillingPage = ({ enterpriseId }: BillingPageProps) => {
   // Determine if we're in loading state
   const isLoading = isLoadingSubscription || isLoadingPaymentMethods || isLoadingAddress;
 
-  // Check if subscription is past due
-  const isPastDue = subscription?.status === 'past_due';
+  // Check if subscription is past due. While RenewalPaymentBanner shows its Warning or Danger state at the
+  // top of every page, this generic alert would only repeat it; in any other case it still shows.
+  const isPastDue = subscription?.status === 'past_due'
+    && !(features.ENABLE_SSP_PAID_RENEWAL
+      && isRenewalPaymentGracePeriodState(getRenewalPaymentBannerState(subscription?.renewalPayment)));
 
   /**
    * Helper function to check if billing address is empty
