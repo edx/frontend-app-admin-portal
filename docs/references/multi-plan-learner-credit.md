@@ -137,7 +137,11 @@ The opt-in UI also needs `enable_multi_plan_funding: true` in the enterprise-acc
 - Backend: add `is_multi_plan_eligible` to the policy serializer (ENT-12435) and ship the
   `PATCH .../multi-plan-funding/` endpoint (ENT-12444).
 - Settings → Multi-plan funding tab depends on the above endpoints; it may need to move to a follow-up PR or
-  sit behind its own flag until they land.
+  sit behind its own flag until they land. **Nothing in the frontend enforces this.** The tab shows as soon as the
+  frontend flag and the customer’s `enable_multi_plan_funding` switch (enterprise-access#424) are both on —
+  that switch does not depend on ENT-12435/ENT-12444. Turning a customer on before they ship means every plan shows
+  "Not in Pool" (field missing) and Save fails with the generic error (endpoint missing). Do not turn a customer on
+  until both land.
 - Final help article URL per environment (ECS/CS).
 - Tour checkpoint pruning: `AdminOnboardingTours.tsx` indexes the *unfiltered* flow for `CheckpointOverlay` while
   Paragon's `ProductTour` renders the *filtered* checkpoint list. When a target is absent (e.g. step 2 of
