@@ -15,6 +15,7 @@ import {
 import { FormattedMessage, useIntl } from '@edx/frontend-platform/i18n';
 
 import { useTransactions } from './data/hooks';
+import { formatUnixTimestamp } from './data/utils';
 import './TransactionHistory.scss';
 
 /**
@@ -40,14 +41,11 @@ interface TransactionRowProps {
 /**
  * Format date using Intl.DateTimeFormat with user's locale
  */
-const formatDate = (timestamp: number, locale: string) => {
-  const date = new Date(timestamp * 1000); // Convert Unix timestamp to milliseconds
-  return new Intl.DateTimeFormat(locale, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  }).format(date);
-};
+const formatDate = (timestamp: number, locale: string) => formatUnixTimestamp(timestamp, locale, {
+  year: 'numeric',
+  month: 'short',
+  day: 'numeric',
+});
 
 /**
  * Format currency amount using Intl.NumberFormat with user's locale

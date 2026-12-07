@@ -5,6 +5,7 @@ import { getConfig } from '@edx/frontend-platform';
 import { EnterpriseAppContext } from './EnterpriseAppContextProvider';
 import EnterpriseAppRoutes from './EnterpriseAppRoutes';
 import FeatureAnnouncementBanner from '../FeatureAnnouncementBanner';
+import RenewalPaymentBanner from '../billing/RenewalPaymentBanner';
 
 const EnterpriseAppContent = ({
   email,
@@ -27,6 +28,7 @@ const EnterpriseAppContent = ({
 
   return (
     <>
+      <RenewalPaymentBanner enterpriseId={enterpriseId} enterpriseSlug={enterpriseSlug} />
       <FeatureAnnouncementBanner enterpriseSlug={enterpriseSlug} />
       <EnterpriseAppRoutes
         email={email}
