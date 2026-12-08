@@ -49,12 +49,32 @@ Every new multi-plan surface must check it.
   `useEnterpriseBudgets` list for this: it holds only *active* budgets and only the first API page, so inactive
   budgets would lose their names. Legs that can't be resolved show "Another budget".
 
+## Budget opt-in: Settings > Multi-plan funding (ENT-12446)
+
+Code: `src/components/settings/SettingsMultiPlanFundingTab/`.
+
+- Visible only when the flag is on **and** the customer switch is on:
+  `SubsidyRequestsContext.subsidyRequestConfiguration.enableMultiPlanFunding === true`
+  (`useIsMultiPlanFundingOptInVisible`). Otherwise the tab is hidden and the plan route renders `NotFoundPage`.
+- **Plans tab** (`/settings/multi_plan_funding`): active policies from `GET /api/v1/subsidy-access-policies/`
+  with a pool badge: "In Pool" (`is_multi_plan_eligible`), "Not in Pool", or "Unavailable".
+  `canJoinMultiPlanPool` treats a budget as unavailable unless it is a `PerLearnerSpendCreditAccessPolicy` with
+  Browse & Request off and is active, not retired and not expired (tech spec candidate rules).
+- **Plan page** (`/settings/multi_plan_funding/:planId`): plan details, a `Form.Switch` and "Save Changes".
+  - Adding to the pool opens the "Add this plan to the multi-plan pool?" confirmation.
+  - Removing saves directly.
+  - Success shows a "Funding settings saved" toast. Once the plan is in the pool, a "How it works" alert appears.
+- Save: `EnterpriseAccessApiService.updateSubsidyAccessPolicyMultiPlanFunding` →
+  `PATCH /api/v1/subsidy-access-policies/{uuid}/multi-plan-funding/` with `{"is_multi_plan_eligible": bool}`
+  (`useUpdateMultiPlanFunding`). Data hooks and helpers are unit-tested in `data/tests/hooks.test.jsx`. On success it updates the budget detail cache and refetches the list.
+  A 422 (customer switch off) shows a specific error; anything else shows a generic retry message.
+
 ## Help center links
 
 `configuration.ENTERPRISE_SUPPORT_MULTI_PLAN_FUNDING_URL` (env `ENTERPRISE_SUPPORT_MULTI_PLAN_FUNDING_URL`).
 
-- **Where they render:** the Spent Details modal footer. Later tickets add the same link to the Multi-plan funding
-  settings tab.
+- **Where they render:** the Spent Details modal footer, the Multi-plan funding tab intro, and the "How it works"
+  alert.
 - **Behavior:** opens in a new tab, with Paragon's "in a new tab" screen-reader text.
 - **Missing URL:** if it's unset, links aren't rendered, so nothing broken ships before ECS/CS publishes the article.
 
@@ -64,6 +84,8 @@ The flag comes from edx-enterprise, so to see the UI locally either:
 
 - have your devstack edx-enterprise return `enterprise_multi_plan_funding_enabled: true` in `enterprise_features`, or
 - set `portalConfiguration.enterpriseFeatures.enterpriseMultiPlanFundingEnabled = true` with Redux DevTools.
+
+The opt-in UI also needs `enable_multi_plan_funding: true` in the enterprise-access customer configuration response.
 
 ## Companion PRs
 
@@ -77,7 +99,11 @@ The flag comes from edx-enterprise, so to see the UI locally either:
 
 ## Follow-up tickets
 
-- ENT-12446: budget opt-in UI (Settings > Multi-plan funding tab), which needs the backend
-  `is_multi_plan_eligible` field (ENT-12435) and the `PATCH .../multi-plan-funding/` endpoint (ENT-12444).
+- Backend: add `is_multi_plan_eligible` to the policy serializer (ENT-12435) and ship the
+  `PATCH .../multi-plan-funding/` endpoint (ENT-12444). **Nothing in the frontend enforces waiting for these.**
+  The Settings tab shows as soon as the frontend flag and the customer’s `enable_multi_plan_funding` switch
+  (enterprise-access#424) are both on — that switch does not depend on ENT-12435/ENT-12444. Turning a customer on
+  before they ship means every plan shows "Not in Pool" (field missing) and Save fails with the generic error
+  (endpoint missing). Do not turn a customer on until both land.
 - Admin onboarding tour coverage for the new surfaces.
 - Final help article URL per environment (ECS/CS).

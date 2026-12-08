@@ -58,9 +58,11 @@ const ConfirmationModal = ({
   body,
   confirmText,
   cancelText,
+  cancelDisabled,
   ...rest
 }) => {
   const intl = useIntl();
+  const translatedTitle = messages[title] ? intl.formatMessage(messages[title]) : title;
   const defaultMessage = confirmButtonLabels[CONFIRM_BUTTON_STATES.default];
   const pendingMessage = confirmButtonLabels[CONFIRM_BUTTON_STATES.pending];
   const erroredMessage = confirmButtonLabels[CONFIRM_BUTTON_STATES.errored];
@@ -79,7 +81,7 @@ const ConfirmationModal = ({
 
   return (
     <ModalDialog
-      title="Confirmation Modal"
+      title={typeof translatedTitle === 'string' ? translatedTitle : 'Confirmation Modal'}
       variant="default"
       isOpen={isOpen}
       onClose={onClose}
@@ -88,7 +90,7 @@ const ConfirmationModal = ({
     >
       <ModalDialog.Header>
         <ModalDialog.Title>
-          {messages[title] ? intl.formatMessage(messages[title]) : title}
+          {translatedTitle}
         </ModalDialog.Title>
         {confirmButtonState === CONFIRM_BUTTON_STATES.errored && (
           <Alert
@@ -115,7 +117,7 @@ const ConfirmationModal = ({
       </ModalDialog.Body>
       <ModalDialog.Footer>
         <ActionRow>
-          <Button onClick={onClose} variant="outline-primary">
+          <Button onClick={onClose} variant="outline-primary" disabled={cancelDisabled}>
             {messages[cancelText] ? intl.formatMessage(messages[cancelText]) : cancelText}
           </Button>
           <StatefulButton
@@ -146,6 +148,7 @@ ConfirmationModal.propTypes = {
   body: PropTypes.node.isRequired,
   confirmText: PropTypes.string,
   cancelText: PropTypes.string,
+  cancelDisabled: PropTypes.bool,
 };
 
 ConfirmationModal.defaultProps = {
@@ -159,6 +162,7 @@ ConfirmationModal.defaultProps = {
   title: DEFAULT_TITLE,
   confirmText: CONFIRM_TEXT,
   cancelText: CANCEL_TEXT,
+  cancelDisabled: false,
 };
 
 export default ConfirmationModal;

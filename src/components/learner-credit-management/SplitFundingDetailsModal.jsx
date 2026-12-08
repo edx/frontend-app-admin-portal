@@ -1,12 +1,12 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import {
-  ActionRow, Badge, Button, Hyperlink, ModalDialog, Stack,
+  ActionRow, Badge, Button, ModalDialog, Stack,
 } from '@openedx/paragon';
 import { FormattedMessage, useIntl } from '@edx/frontend-platform/i18n';
 
-import { configuration } from '../../config';
 import { formatDate, formatPrice, useSubsidyAccessPolicyNames } from './data';
+import MultiPlanFundingHelpLink from './MultiPlanFundingHelpLink';
 
 const formatAmount = (amount) => formatPrice(amount, { minimumFractionDigits: 2 });
 
@@ -21,7 +21,6 @@ const SplitFundingDetailsModal = ({
   breakdown,
 }) => {
   const intl = useIntl();
-  const helpCenterUrl = configuration.ENTERPRISE_SUPPORT_MULTI_PLAN_FUNDING_URL;
   // Resolve each contributing budget by UUID, so inactive or not-yet-loaded budgets still show their names.
   const budgetNamesById = useSubsidyAccessPolicyNames(breakdown.legs.map(leg => leg.subsidyAccessPolicyUuid));
   const unknownBudgetName = intl.formatMessage({
@@ -100,18 +99,7 @@ const SplitFundingDetailsModal = ({
       </ModalDialog.Body>
       <ModalDialog.Footer>
         <ActionRow>
-          {helpCenterUrl && (
-            <Hyperlink
-              destination={helpCenterUrl}
-              target="_blank"
-            >
-              <FormattedMessage
-                id="lcm.budget.detail.page.spent.split.funding.modal.help.center.link"
-                defaultMessage="Help center: Multi-plan funding"
-                description="Link to the help center article that explains multi-plan (split-funded) learner credit enrollments"
-              />
-            </Hyperlink>
-          )}
+          <MultiPlanFundingHelpLink />
           <ActionRow.Spacer />
           <Button variant="outline-primary" onClick={onClose}>
             <FormattedMessage

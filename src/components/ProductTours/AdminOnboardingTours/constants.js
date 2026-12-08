@@ -87,6 +87,15 @@ export const ALLOCATE_LEARNING_BUDGETS_TARGETS = {
   LEARNER_CREDIT_MANAGEMENT_BREADCRUMBS: 'learner-credit-management-breadcrumbs',
 };
 
+// Multi-plan funding settings tour targets. The Settings > Multi-plan funding tab renders these ids; the tour
+// flow that walks them is added separately.
+export const MULTI_PLAN_FUNDING_SETTINGS_TARGETS = {
+  PLANS_TABLE: 'multi-plan-funding-plans-table',
+  FIRST_ACTION: 'multi-plan-funding-first-action',
+  POOL_STATUS_HEADER: 'multi-plan-funding-pool-status',
+  TAB_DESCRIPTION: 'multi-plan-funding-tab-description',
+};
+
 // targets that will trigger an index reset
 export const RESET_TARGETS = [
   ADMINISTER_SUBSCRIPTIONS_TARGETS.SUBSCRIPTION_PLANS_DETAIL_PAGE,
