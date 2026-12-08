@@ -9,6 +9,7 @@ import { Error as ErrorIcon, Info } from '@openedx/paragon/icons';
 import { FormattedMessage, useIntl } from '@edx/frontend-platform/i18n';
 
 import NotFoundPage from '../../NotFoundPage';
+import ConfirmationModal, { CONFIRM_BUTTON_STATES } from '../../ConfirmationModal';
 import {
   formatDate, useBudgetDetailHeaderData, useSubsidyAccessPolicy,
 } from '../../learner-credit-management/data';
@@ -20,8 +21,7 @@ import {
   useIsMultiPlanFundingOptInVisible,
   useUpdateMultiPlanFunding,
 } from './data/hooks';
-import EnableMultiPlanFundingModal from './EnableMultiPlanFundingModal';
-import MultiPlanFundingHelpLink from './MultiPlanFundingHelpLink';
+import MultiPlanFundingHelpLink from '../../learner-credit-management/MultiPlanFundingHelpLink';
 import { getMultiPlanFundingPlansPath } from './constants';
 import messages from './messages';
 
@@ -196,15 +196,24 @@ const MultiPlanFundingPlanPage = ({ enterpriseId, enterpriseSlug }) => {
         <Alert variant="info" icon={Info}>
           <Alert.Heading><FormattedMessage {...messages.howItWorksHeading} /></Alert.Heading>
           <p className="mb-2"><FormattedMessage {...messages.howItWorksBody} /></p>
-          <MultiPlanFundingHelpLink />
+          <MultiPlanFundingHelpLink label={<FormattedMessage {...messages.helpCenterLink} />} />
         </Alert>
       )}
-      <EnableMultiPlanFundingModal
+      <ConfirmationModal
         isOpen={isConfirmOpen}
-        isSaving={isSaving}
-        onCancel={() => { setIsInPool(savedValue); closeConfirm(); }}
+        title={intl.formatMessage(messages.confirmModalTitle)}
+        body={<p><FormattedMessage {...messages.confirmModalBody} values={{ planName: plan.name }} /></p>}
+        confirmButtonLabels={{
+          [CONFIRM_BUTTON_STATES.default]: intl.formatMessage(messages.confirmModalEnable),
+          [CONFIRM_BUTTON_STATES.pending]: intl.formatMessage(messages.saving),
+        }}
+        confirmButtonState={isSaving ? CONFIRM_BUTTON_STATES.pending : CONFIRM_BUTTON_STATES.default}
+        cancelText={intl.formatMessage(messages.confirmModalCancel)}
+        cancelDisabled={isSaving}
         onConfirm={() => save(true)}
-        planName={plan.name}
+        onClose={() => { setIsInPool(savedValue); closeConfirm(); }}
+        hasCloseButton={false}
+        isBlocking={isSaving}
       />
       <Toast show={isToastShown} onClose={() => setIsToastShown(false)}>
         {intl.formatMessage(messages.savedToast)}

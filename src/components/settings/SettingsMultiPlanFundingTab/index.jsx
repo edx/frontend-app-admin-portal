@@ -7,7 +7,7 @@ import { FormattedMessage, useIntl } from '@edx/frontend-platform/i18n';
 
 import { formatDate, formatPrice } from '../../learner-credit-management/data';
 import { useMultiPlanFundingPlans } from './data/hooks';
-import MultiPlanFundingHelpLink from './MultiPlanFundingHelpLink';
+import MultiPlanFundingHelpLink from '../../learner-credit-management/MultiPlanFundingHelpLink';
 import MultiPlanPoolStatusBadge from './MultiPlanPoolStatusBadge';
 import { getBudgetDetailPath, getMultiPlanFundingPlanPath } from './constants';
 import { MULTI_PLAN_FUNDING_SETTINGS_TARGETS } from '../../ProductTours/AdminOnboardingTours/constants';
@@ -83,7 +83,7 @@ const SettingsMultiPlanFundingTab = ({ enterpriseId, enterpriseSlug }) => {
         <FormattedMessage {...messages.tabDescription} />
       </p>
       <p className="mb-4">
-        <MultiPlanFundingHelpLink />
+        <MultiPlanFundingHelpLink label={<FormattedMessage {...messages.helpCenterLink} />} />
       </p>
       {isError ? (
         <Alert variant="danger" icon={ErrorIcon}>

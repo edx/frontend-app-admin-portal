@@ -37,6 +37,16 @@ describe('<ConfirmationModal />', () => {
     expect(mockHandleClose).toHaveBeenCalledTimes(1);
   });
 
+  it('uses the title as the dialog\'s accessible name', () => {
+    renderWithI18nProvider(<ConfirmationModal {...basicProps} title="Delete this item?" />);
+    expect(screen.getByRole('dialog', { name: 'Delete this item?' })).toBeInTheDocument();
+  });
+
+  it('can disable the cancel button, e.g. while the confirmed action is in flight', () => {
+    renderWithI18nProvider(<ConfirmationModal {...basicProps} cancelDisabled />);
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+  });
+
   it('should show error alert if confirmButtonState = error', () => {
     renderWithI18nProvider(<ConfirmationModal {...basicProps} confirmButtonState="errored" />);
     expect(screen.getByText('Something went wrong')).toBeInTheDocument();
