@@ -274,6 +274,84 @@ describe('Spent table "Funded from" column (multi-plan learner credit)', () => {
       expect(EnterpriseAccessApiService.listSubsidyAccessPolicies).not.toHaveBeenCalled();
     });
 
+    describe('split-funded note in the Enrollment details cell (UX-02)', () => {
+      const getRowByEmail = (email) => screen.getAllByRole('row').find(row => within(row).queryByText(email));
+
+      it('names the other budget and both amounts, listing this budget first', async () => {
+        renderTable();
+        const note = within(getRowByEmail('ehrlich@example.com')).getByTestId('spent-split-funding-note');
+        await waitFor(() => expect(note).toHaveTextContent(
+          'Split-funded: $1,200.00 from this budget and $700.00 from BNR OCM only.',
+        ));
+      });
+
+      it('lists this budget first when it funded the second leg', async () => {
+        renderTable({ budgetId: otherPolicyId });
+        const note = screen.getByTestId('spent-split-funding-note');
+        await waitFor(() => expect(note).toHaveTextContent(
+          'Split-funded: $700.00 from this budget and $1,200.00 from LC Executive Education.',
+        ));
+      });
+
+      it('leaves single-budget rows unchanged', async () => {
+        renderTable();
+        await screen.findByText('LC Executive Education');
+        const singleRow = getRowByEmail('richard@example.com');
+        expect(within(singleRow).queryByTestId('spent-split-funding-note')).not.toBeInTheDocument();
+        expect(within(singleRow).queryByText(/Split-funded/)).not.toBeInTheDocument();
+        expect(screen.getAllByTestId('spent-split-funding-note')).toHaveLength(1);
+      });
+
+      it('marks refunded amounts', async () => {
+        const refundedRow = {
+          ...splitFundedRow,
+          splitFunding: {
+            ...splitFundedRow.splitFunding,
+            state: 'reversed',
+            legs: splitFundedRow.splitFunding.legs.map(leg => ({ ...leg, reversed: true })),
+          },
+        };
+        renderTable({ results: [refundedRow] });
+        await waitFor(() => expect(screen.getByTestId('spent-split-funding-note')).toHaveTextContent(
+          'Split-funded: $1,200.00 from this budget (refunded) and $700.00 from BNR OCM only (refunded).',
+        ));
+      });
+
+      it('falls back to "another budget" when the other budget name is unavailable', async () => {
+        mockPolicyNames({ [currentPolicyId]: 'LC Executive Education' });
+        renderTable({ results: [splitFundedRow] });
+        await waitFor(() => expect(EnterpriseAccessApiService.retrieveSubsidyAccessPolicy)
+          .toHaveBeenCalledWith(otherPolicyId));
+        expect(screen.getByTestId('spent-split-funding-note')).toHaveTextContent(
+          'Split-funded: $1,200.00 from this budget and $700.00 from another budget.',
+        );
+      });
+
+      it.each([
+        { label: 'no splitFunding', splitFunding: null },
+        { label: 'a single leg', splitFunding: { ...splitFundedRow.splitFunding, legs: [splitFundedRow.splitFunding.legs[0]] } },
+      ])('does not show a note for $label', ({ splitFunding }) => {
+        renderTable({ results: [{ ...splitFundedRow, splitFunding }] });
+        expect(screen.queryByTestId('spent-split-funding-note')).not.toBeInTheDocument();
+      });
+
+      it('is plain text in the cell, not a control, so screen readers read it with the row', async () => {
+        renderTable({ results: [splitFundedRow] });
+        const note = screen.getByTestId('spent-split-funding-note');
+        await waitFor(() => expect(note).toHaveTextContent('BNR OCM only'));
+        expect(note.closest('td')).not.toBeNull();
+        expect(within(note).queryByRole('button')).not.toBeInTheDocument();
+        expect(within(note).queryByRole('link')).not.toBeInTheDocument();
+        expect(note).not.toHaveAttribute('aria-hidden');
+      });
+
+      it('is not shown when the multi-plan funding flag is off', () => {
+        renderTable({ isMultiPlanFundingEnabled: false });
+        expect(screen.queryByTestId('spent-split-funding-note')).not.toBeInTheDocument();
+        expect(screen.queryByText(/Split-funded/)).not.toBeInTheDocument();
+      });
+    });
+
     it('renders nothing in the cell for single-budget rows while the budget name is loading', () => {
       EnterpriseAccessApiService.retrieveSubsidyAccessPolicy.mockReturnValue(new Promise(() => {}));
       renderTable({ results: [singleBudgetRow] });
