@@ -1,5 +1,6 @@
 import { useSelector } from 'react-redux';
 
+import { features } from '../../../../config';
 import { MULTI_PLAN_FUNDING_FEATURE_FLAG } from '../constants';
 
 type PortalConfigurationState = {
@@ -17,6 +18,11 @@ export const selectIsMultiPlanFundingEnabled = (state: PortalConfigurationState)
   state?.portalConfiguration?.enterpriseFeatures?.[MULTI_PLAN_FUNDING_FEATURE_FLAG] === true
 );
 
-const useIsMultiPlanFundingEnabled = (): boolean => useSelector(selectIsMultiPlanFundingEnabled);
+const useIsMultiPlanFundingEnabled = (): boolean => {
+  const isEnabledForCustomer = useSelector(selectIsMultiPlanFundingEnabled);
+  // TEMPORARY (ENT-12457): the LMS waffle flag that drives the customer flag is not on stage yet
+  // (openedx/edx-enterprise#2771), so the env/query-param override unblocks QA. Drop the fallback once it ships.
+  return isEnabledForCustomer || features.MULTI_PLAN_FUNDING;
+};
 
 export default useIsMultiPlanFundingEnabled;
