@@ -23,7 +23,12 @@ Backend-controlled, following the Invite Admins precedent (`enterprise_invite_ad
   (The Invite Admins code read `enterprise_invite_admins_enabled` in snake_case, which is always `undefined` in
   Redux; don't copy that.)
 - The key lives in one constant, `MULTI_PLAN_FUNDING_FEATURE_FLAG` (`learner-credit-management/data/constants.js`).
-- Missing or not exactly `true` means off. There is no frontend env var or URL override.
+- Missing or not exactly `true` means off.
+- **Temporary (ENT-12457):** `useIsMultiPlanFundingEnabled()` also returns true when `features.MULTI_PLAN_FUNDING`
+  is on, via the `FEATURE_MULTI_PLAN_FUNDING` env var or the `?feature=MULTI_PLAN_FUNDING` URL parameter. The URL
+  parameter works in every build, production included. It only reveals read-only UI (Spent column, split funding
+  data); the Settings tab and saving still need the customer's `enable_multi_plan_funding` switch. See
+  `ent-12457-multi-plan-funding-stage-flag.md` for why it exists and how to remove it.
 
 With the flag off nothing below renders: no Spent column, modal, help links, Settings tab, plan page or tour steps.
 Every new multi-plan surface must check it.
@@ -37,8 +42,8 @@ Every new multi-plan surface must check it.
   this parameter only when `useIsMultiPlanFundingEnabled()` is true, so there is no extra backend cost when the
   feature is off.
   `transformUtilizationTableSubsidyTransactionResults` (`data/utils.js`) passes it through as `splitFunding`.
-- `getSplitFundingBreakdown(splitFunding, budgetNamesById)` orders legs by `legOrder`, converts cents to dollars and
-  resolves budget names. It returns `null` unless there are at least two legs.
+- `getSplitFundingBreakdown(splitFunding)` orders legs by `legOrder` and converts cents to dollars. It returns
+  `null` unless there are at least two legs. It deliberately doesn't resolve budget names; see below.
 - `LearnerCreditAllocationTable` adds the column only when the flag is on **and** the budget is a subsidy access
   policy (UUID route param).
 - `SpendTableFundedFromContents`: split rows show "View details", which opens `SplitFundingDetailsModal`
@@ -85,9 +90,11 @@ flow.
 
 ### Copy swapped into existing flows
 
-- `AllocateLearningBudgetsFlow`: when the Spent table's "Funded From" header `#spent-budget-funded-from` is rendered,
-  the existing Spent-table step (assignment budgets) and Activity step (browse & enroll and invite-only browse &
-  enroll budgets, the only budgets that can be split-funded) also explain split funding.
+- `AllocateLearningBudgetsFlow`: when the flag is on **and** the budget is a subsidy access policy (the same
+  condition `LearnerCreditAllocationTable` uses to show the "Funded From" column), the existing Spent-table step
+  (assignment budgets) and Activity step (browse & enroll and invite-only browse & enroll budgets) also explain split
+  funding. The decision is made from those gates, not by looking for the column header in the DOM, so it doesn't
+  depend on whether the table has rendered yet.
 - `SetUpPreferencesFlow`: no new step. The existing "Set up preferences" step swaps in copy that also mentions
   Multi-plan funding (`viewSetUpPreferencesWithMultiPlanFunding`) when `useIsMultiPlanFundingOptInVisible()` is true
   (flag + customer switch). That step points at the Settings **sidebar link**, so it is usually built from another
@@ -138,10 +145,9 @@ The opt-in UI also needs `enable_multi_plan_funding: true` in the enterprise-acc
 
 - Backend: add `is_multi_plan_eligible` to the policy serializer (ENT-12435) and ship the
   `PATCH .../multi-plan-funding/` endpoint (ENT-12444).
-- Settings → Multi-plan funding tab depends on the above endpoints; it may need to move to a follow-up PR or
-  sit behind its own flag until they land. **Nothing in the frontend enforces this.** The tab shows as soon as the
-  frontend flag and the customer’s `enable_multi_plan_funding` switch (enterprise-access#424) are both on —
-  that switch does not depend on ENT-12435/ENT-12444. Turning a customer on before they ship means every plan shows
+- The Settings → Multi-plan funding tab depends on the above endpoints. **Nothing in the frontend enforces this.**
+  The tab shows as soon as the frontend flag and the customer’s `enable_multi_plan_funding` switch
+  (enterprise-access#424) are both on — that switch does not depend on ENT-12435/ENT-12444. Turning a customer on before they ship means every plan shows
   "Not in Pool" (field missing) and Save fails with the generic error (endpoint missing). Do not turn a customer on
   until both land.
 - Final help article URL per environment (ECS/CS).

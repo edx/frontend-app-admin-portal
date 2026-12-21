@@ -22,7 +22,7 @@ The override lets QA exercise the UI against real stage data without local bypas
 ## What it does
 
 `features.MULTI_PLAN_FUNDING` (`src/config/index.js`) is OR'd into
-`useIsMultiPlanFundingEnabled`, the single chokepoint all five consumers go through
+`useIsMultiPlanFundingEnabled`, the single chokepoint every consumer goes through
 (Spent table, settings tab, budget redemptions, onboarding tour).
 
 It can be turned on two ways, both already supported by the existing `features` plumbing:
@@ -35,8 +35,13 @@ The second works against deployed stage today and is the fastest path for QA.
 ## Semantics differ from the real flag
 
 The backend flag is **per enterprise customer**. The override is **global for the build**, so with
-it on, every customer in that environment gets the UI. That is acceptable for stage QA and is
-another reason this must not reach production.
+it on, every customer in that environment gets the UI. That is acceptable for stage QA.
+
+**The URL parameter also works in production builds.** `prod_config.yml` leaving
+`FEATURE_MULTI_PLAN_FUNDING` empty only turns off the env-var route; any admin can still append
+`?feature=MULTI_PLAN_FUNDING`. That exposes read-only UI only (the Spent table's Funded From column and
+split funding data). The Settings tab and saving still require the customer's `enable_multi_plan_funding`
+switch. Remove the override as soon as `openedx/edx-enterprise#2771` is on stage.
 
 ## How to revert
 
