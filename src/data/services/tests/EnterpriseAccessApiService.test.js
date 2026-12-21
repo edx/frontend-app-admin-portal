@@ -259,6 +259,20 @@ describe('EnterpriseAccessApiService', () => {
     );
   });
 
+  test.each([true, false])(
+    'updateSubsidyAccessPolicyMultiPlanFunding PATCHes the multi-plan pool opt-in (%p)',
+    (isMultiPlanEligible) => {
+      EnterpriseAccessApiService.updateSubsidyAccessPolicyMultiPlanFunding(
+        mockSubsidyAccessPolicyUUID,
+        isMultiPlanEligible,
+      );
+      expect(axios.patch).toBeCalledWith(
+        `${enterpriseAccessBaseUrl}/api/v1/subsidy-access-policies/${mockSubsidyAccessPolicyUUID}/multi-plan-funding/`,
+        { is_multi_plan_eligible: isMultiPlanEligible },
+      );
+    },
+  );
+
   test('allocateContentAssignments calls enterprise-access allocate POST API to create assignments', () => {
     const payload = {
       learner_emails: ['edx@example.com'],

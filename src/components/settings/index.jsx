@@ -12,10 +12,12 @@ import Hero from '../Hero';
 import NotFoundPage from '../NotFoundPage';
 import {
   DEFAULT_TAB,
+  MULTI_PLAN_FUNDING_TAB,
   SETTINGS_TABS_VALUES,
 } from './data/constants';
 import SettingsTabs from './SettingsTabs';
 import SyncHistory from './SettingsLMSTab/ErrorReporting/SyncHistory';
+import MultiPlanFundingPlanPage from './SettingsMultiPlanFundingTab/MultiPlanFundingPlanPage';
 
 /**
  * Behaves as the router for settings page
@@ -50,6 +52,10 @@ const SettingsPage = () => {
         <Route
           path="lms/:lms/:configId"
           element={<SyncHistory />}
+        />
+        <Route
+          path={`${MULTI_PLAN_FUNDING_TAB}/:planId`}
+          element={<MultiPlanFundingPlanPage />}
         />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
