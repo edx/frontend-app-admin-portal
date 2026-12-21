@@ -1,4 +1,4 @@
-import { getBudgetStatus, getBudgetUtilizedAmount } from '../utils';
+import { getBudgetStatus } from '../utils';
 
 const transformSubsidySummaryToPolicy = (subsidySummary, enterpriseOfferMetadata) => {
   // If no enterprise offer metadata available (API failure or service down), return null for graceful degradation
@@ -47,11 +47,13 @@ const assignBudgetDetails = (policy) => {
     return {};
   }
 
-  const { spendAvailableUsd } = policy.aggregates;
+  const { spendAvailableUsd, amountAllocatedUsd, amountRedeemedUsd } = policy.aggregates;
 
   const available = spendAvailableUsd;
   const limit = policy.spendLimit / 100;
-  const utilized = getBudgetUtilizedAmount(policy);
+  const utilized = (policy.isAssignable) || policy.bnrEnabled
+    ? (amountAllocatedUsd + amountRedeemedUsd)
+    : amountRedeemedUsd;
 
   return {
     budgetTotalSummary: {

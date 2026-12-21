@@ -8,7 +8,6 @@ import EnterpriseAccessApiService from '../../../../data/services/EnterpriseAcce
 import { fetchPaginatedResults } from '../../../AuditTrail/data/utils';
 import { SubsidyRequestsContext } from '../../../subsidy-requests';
 import {
-  getBudgetUtilizedAmount,
   learnerCreditManagementQueryKeys,
   useIsMultiPlanFundingEnabled,
 } from '../../../learner-credit-management/data';
@@ -28,12 +27,7 @@ export type MultiPlanFundingPlan = {
   id: string;
   name: string;
   balance: number;
-  // Utilized amount and total, as on the budget detail page header (see `useBudgetDetailHeaderData`).
-  spent: number;
-  total: number;
   expires: string | null;
-  isActive: boolean;
-  isScheduled: boolean;
   isMultiPlanEligible: boolean;
   canJoinPool: boolean;
 };
@@ -60,22 +54,12 @@ export const canJoinMultiPlanPool = (policy: SubsidyAccessPolicy): boolean => (
 );
 
 export const transformMultiPlanFundingPlan = (policy: SubsidyAccessPolicy): MultiPlanFundingPlan => {
-  const isExpired = isPolicyExpired(policy);
-  const isScheduled = isPolicyScheduled(policy);
   const { spendAvailableUsd = 0 } = policy.aggregates || {};
-  // Shared with the budget detail page header so both report the same utilized figure for a budget. The total is
-  // the budget's spend limit, falling back to what the aggregates add up to when the limit is missing.
-  const spent = getBudgetUtilizedAmount(policy);
-  const total = typeof policy.spendLimit === 'number' ? policy.spendLimit / 100 : spendAvailableUsd + spent;
   return {
     id: policy.uuid,
     name: policy.displayName,
     balance: spendAvailableUsd,
-    spent,
-    total,
     expires: policy.subsidyExpirationDatetime,
-    isActive: !policy.retired && policy.active !== false && !isExpired && !isScheduled,
-    isScheduled: !policy.retired && isScheduled,
     isMultiPlanEligible: !!policy.isMultiPlanEligible,
     canJoinPool: canJoinMultiPlanPool(policy),
   };

@@ -107,8 +107,10 @@ A separate flow for the Settings > Multi-plan funding tab, registered in `AdminO
 
 **`FLOW_MULTI_PLAN_FUNDING_UUID` is required.** The flow completes through
 `configuration.ADMIN_ONBOARDING_UUIDS.FLOW_MULTI_PLAN_FUNDING_UUID` (env `FLOW_MULTI_PLAN_FUNDING_UUID`). Without
-that value `AdminOnboardingTour.tsx` skips persisting completion, so the admin finishes the tour but the checklist
-item stays incomplete and the flow is offered again. Set it alongside the other `FLOW_*_UUID` values per environment.
+that value `AdminOnboardingTour.tsx` skips persisting completion, so the checklist item could never be completed
+and the Quick Start Guide's "all steps completed" check (completed flows vs. visible steps) could never pass.
+`TourCollapsible` therefore hides the "Fund enrollments across plans" step until the UUID is set. Set it alongside
+the other `FLOW_*_UUID` values per environment, with a matching onboarding flow record in the LMS.
 
 Step 2's target only exists when the table has at least one row. Paragon's `ProductTour` prunes checkpoints whose
 targets aren't in the DOM, so an empty table drops that step; see "Known gaps" below.

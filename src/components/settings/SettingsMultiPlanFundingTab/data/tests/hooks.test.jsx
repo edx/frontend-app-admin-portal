@@ -81,55 +81,10 @@ describe('multi-plan funding data helpers', () => {
       id: 'p1',
       name: 'Plan',
       balance: 100,
-      spent: 50,
-      total: 150,
       expires: future,
-      isActive: true,
-      isScheduled: false,
       isMultiPlanEligible: true,
       canJoinPool: true,
     });
-  });
-
-  it('uses the spend limit as the total and counts reserved funds as utilized for assignment budgets', () => {
-    const plan = transformMultiPlanFundingPlan({
-      uuid: 'p2',
-      displayName: 'Assignment plan',
-      policyType: 'AssignedLearnerCreditAccessPolicy',
-      assignmentConfiguration: { uuid: 'config-1' },
-      spendLimit: 4000000,
-      subsidyExpirationDatetime: future,
-      aggregates: { spendAvailableUsd: 38980, amountRedeemedUsd: 920, amountAllocatedUsd: 100 },
-    });
-    expect(plan.spent).toBe(1020);
-    expect(plan.total).toBe(40000);
-  });
-
-  it('counts approved Browse & Request funds as utilized', () => {
-    const plan = transformMultiPlanFundingPlan({
-      uuid: 'p3',
-      displayName: 'B&R plan',
-      policyType: 'PerLearnerSpendCreditAccessPolicy',
-      bnrEnabled: true,
-      subsidyExpirationDatetime: future,
-      aggregates: { spendAvailableUsd: 100, amountRedeemedUsd: 50, amountAllocatedUsd: 25 },
-    });
-    expect(plan.spent).toBe(75);
-    expect(plan.total).toBe(175);
-  });
-
-  it('treats a plan that has not started yet as scheduled, not active', () => {
-    const plan = transformMultiPlanFundingPlan({
-      uuid: 'p4',
-      displayName: 'Next year plan',
-      policyType: 'PerLearnerSpendCreditAccessPolicy',
-      subsidyActiveDatetime: future,
-      subsidyExpirationDatetime: dayjs().add(2, 'year').toISOString(),
-      aggregates: { spendAvailableUsd: 100, amountRedeemedUsd: 0, amountAllocatedUsd: 0 },
-    });
-    expect(plan.isActive).toBe(false);
-    expect(plan.isScheduled).toBe(true);
-    expect(plan.canJoinPool).toBe(false);
   });
 
   it.each([

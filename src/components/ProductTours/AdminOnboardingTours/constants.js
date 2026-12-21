@@ -87,7 +87,8 @@ export const ALLOCATE_LEARNING_BUDGETS_TARGETS = {
   LEARNER_CREDIT_MANAGEMENT_BREADCRUMBS: 'learner-credit-management-breadcrumbs',
 };
 
-// Multi-plan funding settings tour (ENT-12457)
+// Multi-plan funding settings tour targets. The Settings > Multi-plan funding tab renders these ids and
+// `MultiPlanFundingSettingsFlow` walks them.
 export const MULTI_PLAN_FUNDING_SETTINGS_TARGETS = {
   PLANS_TABLE: 'multi-plan-funding-plans-table',
   FIRST_ACTION: 'multi-plan-funding-first-action',
