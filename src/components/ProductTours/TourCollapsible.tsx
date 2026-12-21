@@ -218,7 +218,9 @@ const TourCollapsible: FC<Props> = (
         case ORGANIZE_LEARNER_TARGETS.PEOPLE_MANAGEMENT_SIDEBAR:
           return enablePeopleManagementScreen;
         case MULTI_PLAN_FUNDING_SETTINGS_TARGETS.PLANS_TABLE:
-          return isMultiPlanFundingVisible;
+          // Without a flow UUID the step's completion can't be saved, so it would never count as done and the
+          // "all steps completed" check below could never pass. Hide it until the environment configures one.
+          return isMultiPlanFundingVisible && !!ADMIN_ONBOARDING_UUIDS.FLOW_MULTI_PLAN_FUNDING_UUID;
         default:
           return true;
       }

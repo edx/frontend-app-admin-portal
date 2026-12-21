@@ -15,7 +15,7 @@ import { ProductTour } from '@openedx/paragon';
 import { sendEnterpriseTrackEvent } from '@2uinc/frontend-enterprise-utils';
 
 import { axe } from 'jest-axe';
-import { features } from '../../../config';
+import { configuration, features } from '../../../config';
 import ProductTours from '../ProductTours';
 import {
   BROWSE_AND_REQUEST_TOUR_COOKIE_NAME,
@@ -467,6 +467,7 @@ describe('<ProductTours/>', () => {
       step, path, analytics = false, storeOptions, props = {},
     }) => {
       const analyticsFlag = jest.replaceProperty(features, 'ANALYTICS', analytics);
+      const flowUuid = jest.replaceProperty(configuration.ADMIN_ONBOARDING_UUIDS, 'FLOW_MULTI_PLAN_FUNDING_UUID', 'mpf-uuid');
       global.localStorage.setItem(ONBOARDING_WELCOME_MODAL_COOKIE_NAME, 'true');
       render(<ToursWithContext store={makeStore(storeOptions)} {...props} />);
       userEvent.click(await screen.findByText(step));
@@ -474,6 +475,15 @@ describe('<ProductTours/>', () => {
         expect(mockNavigate).toHaveBeenCalledWith(`/${ENTERPRISE_SLUG}/admin/${path}`);
       });
       analyticsFlag.restore();
+      flowUuid.restore();
+    });
+
+    it('hides the "Fund enrollments across plans" step when its flow UUID is not configured', async () => {
+      global.localStorage.setItem(ONBOARDING_WELCOME_MODAL_COOKIE_NAME, 'true');
+      const store = makeStore({ enterpriseFeatures: { enterpriseMultiPlanFundingEnabled: true } });
+      render(<ToursWithContext store={store} enableMultiPlanFunding />);
+      await screen.findByText('Set up preferences');
+      expect(screen.queryByText('Fund enrollments across plans')).toBeNull();
     });
 
     it('closes AdminOnboardingTours and re-opens collapsible when onClose is triggered', async () => {

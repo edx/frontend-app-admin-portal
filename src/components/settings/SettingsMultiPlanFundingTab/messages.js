@@ -86,35 +86,10 @@ const messages = defineMessages({
     defaultMessage: 'Plans',
     description: 'Breadcrumb link back to the multi-plan funding plans list.',
   },
-  activeBadge: {
-    id: 'adminPortal.settings.multiPlanFunding.badge.active',
-    defaultMessage: 'Active',
-    description: 'Badge shown when a plan is active.',
-  },
-  scheduledBadge: {
-    id: 'adminPortal.settings.multiPlanFunding.badge.scheduled',
-    defaultMessage: 'Scheduled',
-    description: 'Badge shown when a plan has not started yet.',
-  },
-  inactiveBadge: {
-    id: 'adminPortal.settings.multiPlanFunding.badge.inactive',
-    defaultMessage: 'Inactive',
-    description: 'Badge shown when a plan is retired or expired.',
-  },
   planDetails: {
     id: 'adminPortal.settings.multiPlanFunding.planDetails',
     defaultMessage: 'Plan Details',
     description: 'Label above the available balance of a plan.',
-  },
-  utilized: {
-    id: 'adminPortal.settings.multiPlanFunding.utilized',
-    defaultMessage: 'Utilized {amount}',
-    description: 'Amount of the plan already spent.',
-  },
-  spentOfTotal: {
-    id: 'adminPortal.settings.multiPlanFunding.spentOfTotal',
-    defaultMessage: '{spent} spent of {total}. Expires {expirationDate}',
-    description: 'Summary of how much of the plan was spent and when it expires.',
   },
   fundingSettingsHeading: {
     id: 'adminPortal.settings.multiPlanFunding.fundingSettings.heading',
