@@ -50,6 +50,7 @@ const configuration = {
     FLOW_CUSTOMIZE_REPORTS_UUID: process.env.FLOW_CUSTOMIZE_REPORTS_UUID,
     FLOW_ALLOCATE_BUDGETS_UUID: process.env.FLOW_ALLOCATE_BUDGETS_UUID,
     FLOW_SUBSCRIPTIONS_UUID: process.env.FLOW_SUBSCRIPTIONS_UUID,
+    FLOW_MULTI_PLAN_FUNDING_UUID: process.env.FLOW_MULTI_PLAN_FUNDING_UUID,
   },
   STRIPE_PUBLISHABLE_KEY: process.env.STRIPE_PUBLISHABLE_KEY,
 };
@@ -79,6 +80,9 @@ const features = {
   AUDIT_TRAIL: process.env.FEATURE_AUDIT_TRAIL === 'true' || hasFeatureFlagEnabled('AUDIT_TRAIL'),
   // Self-service paid renewal/cancellation UI. Turn on after the enterprise-access ssp_paid_renewal switch.
   ENABLE_SSP_PAID_RENEWAL: process.env.FEATURE_ENABLE_SSP_PAID_RENEWAL === 'true' || hasFeatureFlagEnabled('ENABLE_SSP_PAID_RENEWAL'),
+  // TEMPORARY (ENT-12457): stage override while the LMS waffle flag `enterprise.multi_plan_funding_enabled`
+  // is unmerged. Remove with the fallback in useIsMultiPlanFundingEnabled.
+  MULTI_PLAN_FUNDING: process.env.FEATURE_MULTI_PLAN_FUNDING === 'true' || hasFeatureFlagEnabled('MULTI_PLAN_FUNDING'),
 };
 
 export { configuration, features };

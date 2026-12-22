@@ -37,8 +37,8 @@ Every new multi-plan surface must check it.
   this parameter only when `useIsMultiPlanFundingEnabled()` is true, so there is no extra backend cost when the
   feature is off.
   `transformUtilizationTableSubsidyTransactionResults` (`data/utils.js`) passes it through as `splitFunding`.
-- `getSplitFundingBreakdown(splitFunding)` orders legs by `legOrder` and converts cents to dollars. It returns
-  `null` unless there are at least two legs. It deliberately doesn't resolve budget names; see below.
+- `getSplitFundingBreakdown(splitFunding, budgetNamesById)` orders legs by `legOrder`, converts cents to dollars and
+  resolves budget names. It returns `null` unless there are at least two legs.
 - `LearnerCreditAllocationTable` adds the column only when the flag is on **and** the budget is a subsidy access
   policy (UUID route param).
 - `SpendTableFundedFromContents`: split rows show "View details", which opens `SplitFundingDetailsModal`
@@ -78,6 +78,43 @@ Code: `src/components/settings/SettingsMultiPlanFundingTab/`.
 - **Behavior:** opens in a new tab, with Paragon's "in a new tab" screen-reader text.
 - **Missing URL:** if it's unset, links aren't rendered, so nothing broken ships before ECS/CS publishes the article.
 
+## Admin onboarding tour
+
+Two things happen here: multi-plan copy is swapped into **existing** steps, and the Settings tab gets its **own**
+flow.
+
+### Copy swapped into existing flows
+
+- `AllocateLearningBudgetsFlow`: when the Spent table's "Funded From" header `#spent-budget-funded-from` is rendered,
+  the existing Spent-table step (assignment budgets) and Activity step (browse & enroll and invite-only browse &
+  enroll budgets, the only budgets that can be split-funded) also explain split funding.
+- `SetUpPreferencesFlow`: no new step. The existing "Set up preferences" step swaps in copy that also mentions
+  Multi-plan funding (`viewSetUpPreferencesWithMultiPlanFunding`) when `useIsMultiPlanFundingOptInVisible()` is true
+  (flag + customer switch). That step points at the Settings **sidebar link**, so it is usually built from another
+  page, before the tab is mounted — the decision is made from the gates, not from a DOM lookup.
+
+### `MultiPlanFundingSettingsFlow` (its own four-step flow)
+
+A separate flow for the Settings > Multi-plan funding tab, registered in `AdminOnboardingTour.tsx` via
+`MULTI_PLAN_FUNDING_SETTINGS_TARGETS`:
+
+| Step | Target | Covers |
+| --- | --- | --- |
+| 1 | `#multi-plan-funding-plans-table` | The plans table |
+| 2 | `#multi-plan-funding-first-action` | The first row's "Funding settings" button |
+| 3 | `#multi-plan-funding-pool-status` | The pool status column header |
+| 4 | `#multi-plan-funding-tab-description` | The tab intro, and ends the flow |
+
+**`FLOW_MULTI_PLAN_FUNDING_UUID` is required.** The flow completes through
+`configuration.ADMIN_ONBOARDING_UUIDS.FLOW_MULTI_PLAN_FUNDING_UUID` (env `FLOW_MULTI_PLAN_FUNDING_UUID`). Without
+that value `AdminOnboardingTour.tsx` skips persisting completion, so the checklist item could never be completed
+and the Quick Start Guide's "all steps completed" check (completed flows vs. visible steps) could never pass.
+`TourCollapsible` therefore hides the "Fund enrollments across plans" step until the UUID is set. Set it alongside
+the other `FLOW_*_UUID` values per environment, with a matching onboarding flow record in the LMS.
+
+Step 2's target only exists when the table has at least one row. Paragon's `ProductTour` prunes checkpoints whose
+targets aren't in the DOM, so an empty table drops that step; see "Known gaps" below.
+
 ## Testing locally
 
 The flag comes from edx-enterprise, so to see the UI locally either:
@@ -97,13 +134,22 @@ The opt-in UI also needs `enable_multi_plan_funding: true` in the enterprise-acc
 - [enterprise-subsidy#101](https://github.com/edx/enterprise-subsidy/pull/101) — adds opt-in `split_funding`
   to the transactions endpoint (returned only when `include_split_funding=true`).
 
-## Follow-up tickets
+## Open items
 
 - Backend: add `is_multi_plan_eligible` to the policy serializer (ENT-12435) and ship the
-  `PATCH .../multi-plan-funding/` endpoint (ENT-12444). **Nothing in the frontend enforces waiting for these.**
-  The Settings tab shows as soon as the frontend flag and the customer’s `enable_multi_plan_funding` switch
-  (enterprise-access#424) are both on — that switch does not depend on ENT-12435/ENT-12444. Turning a customer on
-  before they ship means every plan shows "Not in Pool" (field missing) and Save fails with the generic error
-  (endpoint missing). Do not turn a customer on until both land.
-- Admin onboarding tour coverage for the new surfaces.
+  `PATCH .../multi-plan-funding/` endpoint (ENT-12444).
+- Settings → Multi-plan funding tab depends on the above endpoints; it may need to move to a follow-up PR or
+  sit behind its own flag until they land. **Nothing in the frontend enforces this.** The tab shows as soon as the
+  frontend flag and the customer’s `enable_multi_plan_funding` switch (enterprise-access#424) are both on —
+  that switch does not depend on ENT-12435/ENT-12444. Turning a customer on before they ship means every plan shows
+  "Not in Pool" (field missing) and Save fails with the generic error (endpoint missing). Do not turn a customer on
+  until both land.
 - Final help article URL per environment (ECS/CS).
+- Tour checkpoint pruning: `AdminOnboardingTours.tsx` indexes the *unfiltered* flow for `CheckpointOverlay` while
+  Paragon's `ProductTour` renders the *filtered* checkpoint list. When a target is absent (e.g. step 2 of
+  `MultiPlanFundingSettingsFlow` with an empty plans table, or during a cold navigation while plans load) the
+  spotlight and the tooltip can point at different steps. The fix belongs in the shared tour components, since all
+  seven flows share that indexing, so it is tracked separately rather than reworked here.
+- Design sign-off on tour copy and the deviations listed in the ENT-12457 PR (single settings tab instead of
+  Figma's inner "Plans / Multi plan funding" tabs; "Not in Pool" badge; "View details" instead of Figma's
+  "2 Budgets" trigger; no "Approved by/on" in Spent Details).

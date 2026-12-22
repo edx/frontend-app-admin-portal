@@ -11,10 +11,11 @@ import {
 } from '@testing-library/react';
 import { mergeConfig } from '@edx/frontend-platform';
 import { IntlProvider } from '@edx/frontend-platform/i18n';
+import { ProductTour } from '@openedx/paragon';
 import { sendEnterpriseTrackEvent } from '@2uinc/frontend-enterprise-utils';
 
 import { axe } from 'jest-axe';
-import { features } from '../../../config';
+import { configuration, features } from '../../../config';
 import ProductTours from '../ProductTours';
 import {
   BROWSE_AND_REQUEST_TOUR_COOKIE_NAME,
@@ -30,6 +31,7 @@ import learnerDetailPageTour from '../learnerDetailPageTour';
 import portalAppearanceTour from '../portalAppearanceTour';
 import highlightsTour from '../highlightsTour';
 import { ADMIN_TOUR_EVENT_NAMES, ONBOARDING_WELCOME_MODAL_COOKIE_NAME } from '../AdminOnboardingTours/constants';
+import { MULTI_PLAN_FUNDING_TAB } from '../../settings/SettingsMultiPlanFundingTab/constants';
 import { EnterpriseAppContext } from '../../EnterpriseApp/EnterpriseAppContextProvider';
 import { ROUTE_NAMES } from '../../EnterpriseApp/data/constants';
 import { ACCESS_TAB } from '../../settings/data/constants';
@@ -38,6 +40,7 @@ import { EnterpriseSubsidiesContext } from '../../EnterpriseSubsidiesContext';
 import { SUPPORTED_SUBSIDY_TYPES } from '../../../data/constants/subsidyRequests';
 import { SUBSIDY_TYPES } from '../../../data/constants/subsidyTypes';
 import useHydrateAdminOnboardingData from '../AdminOnboardingTours/data/useHydrateAdminOnboardingData';
+import { disableAll } from '../data/utils';
 import { queryClient } from '../../test/testUtils';
 import { accessibilitySettings } from '../../../../tests/accessibility-settings';
 
@@ -51,11 +54,26 @@ jest.mock('@2uinc/frontend-enterprise-utils', () => {
   };
 });
 
+jest.mock('../data/utils', () => ({
+  ...jest.requireActual('../data/utils'),
+  disableAll: jest.fn(),
+}));
+
+// Wrap the real ProductTour in a spy so tests can read the `tours` prop it receives.
+jest.mock('@openedx/paragon', () => {
+  const actual = jest.requireActual('@openedx/paragon');
+  return { ...actual, ProductTour: jest.fn((props) => <actual.ProductTour {...props} />) };
+});
+
 // Selecting a Quick Start Guide step opens AdminOnboardingTours, which mounts the
 // full flow tree (and needs budget/analytics data we don't provide here). Stub it
 // so tour selection can be tested without rendering that machinery.
-jest.mock('../AdminOnboardingTours/AdminOnboardingTours', () => function MockAdminOnboardingTours() {
-  return null;
+jest.mock('../AdminOnboardingTours/AdminOnboardingTours', () => function MockAdminOnboardingTours({ onClose }) {
+  return (
+    <div data-testid="mock-admin-onboarding-tours">
+      <button type="button" onClick={onClose} data-testid="close-admin-tour">Close Admin Tour</button>
+    </div>
+  );
 });
 
 const ENTERPRISE_SLUG = 'sluggy';
@@ -77,11 +95,28 @@ jest.mock('react-router', () => ({
 
 jest.mock('../AdminOnboardingTours/data/useHydrateAdminOnboardingData');
 
+const makeStore = ({ portalConfiguration = {}, enterpriseFeatures = {} } = {}) => mockStore({
+  portalConfiguration: {
+    enterpriseSlug: ENTERPRISE_SLUG,
+    enterpriseId: ENTERPRISE_UUID,
+    enableLearnerPortal: false,
+    enablePeopleManagementScreen: true,
+    ...portalConfiguration,
+    enterpriseFeatures: { enterpriseAdminOnboardingEnabled: onboardingEnabled, ...enterpriseFeatures },
+  },
+  enterpriseCustomerAdmin: {
+    lastLogin,
+    onboardingTourCompleted: false,
+    onboardingTourDismissed: false,
+  },
+});
+
 const ToursWithContext = ({
   subsidyType = SUPPORTED_SUBSIDY_TYPES.license,
   subsidyRequestsEnabled = false,
   canManageLearnerCredit = false,
   enableLearnerPortal = false,
+  enableMultiPlanFunding = false,
   EnterpriseSubsidiesContextValue = {
     canManageLearnerCredit,
     enterpriseSubsidyTypes: [SUBSIDY_TYPES.coupon],
@@ -90,6 +125,7 @@ const ToursWithContext = ({
     subsidyRequestConfiguration: {
       subsidyType,
       subsidyRequestsEnabled,
+      enableMultiPlanFunding,
     },
     enterpriseSubsidyTypesForRequests: [SUBSIDY_TYPES.coupon],
   },
@@ -100,22 +136,7 @@ const ToursWithContext = ({
       fetchError: null,
     },
   },
-  store = mockStore({
-    portalConfiguration: {
-      enterpriseSlug: ENTERPRISE_SLUG,
-      enterpriseId: ENTERPRISE_UUID,
-      enableLearnerPortal,
-      enablePeopleManagementScreen: true,
-      enterpriseFeatures: {
-        enterpriseAdminOnboardingEnabled: onboardingEnabled,
-      },
-    },
-    enterpriseCustomerAdmin: {
-      lastLogin,
-      onboardingTourCompleted: false,
-      onboardingTourDismissed: false,
-    },
-  }),
+  store = makeStore({ portalConfiguration: { enableLearnerPortal } }),
 }) => (
   <QueryClientProvider client={queryClient()}>
     <Provider store={store}>
@@ -354,6 +375,12 @@ describe('<ProductTours/>', () => {
     });
   });
 
+  it('calls disableAll when the new feature tour ends', () => {
+    render(<ToursWithContext />);
+    ProductTour.mock.calls.at(-1)[0].tours[0].onEnd();
+    expect(disableAll).toHaveBeenCalled();
+  });
+
   describe('TourCollapsible', () => {
     it('renders the collapsible title', () => {
       // Dismiss the welcome modal so the only "Quick Start Guide" on screen is the collapsible title.
@@ -408,13 +435,72 @@ describe('<ProductTours/>', () => {
       });
     });
 
-    it('navigates to the settings page when the "Set up preferences" step is selected', async () => {
+    it.each([
+      { step: 'Track learner progress', path: `${ROUTE_NAMES.learners}/` },
+      { step: 'Organize members', path: `${ROUTE_NAMES.peopleManagement}/` },
+      { step: 'Set up preferences', path: `${ROUTE_NAMES.settings}/` },
+      {
+        step: 'Administer subscriptions',
+        path: `${ROUTE_NAMES.subscriptionManagement}/`,
+        storeOptions: { portalConfiguration: { enableSubscriptionManagementScreen: true } },
+        props: { EnterpriseSubsidiesContextValue: { customerAgreement: { subscriptions: [{ id: 'sub' }] } } },
+      },
+      { step: 'Allocate learning budget', path: `${ROUTE_NAMES.learnerCredit}/`, props: { canManageLearnerCredit: true } },
+      {
+        step: 'View enrollment insights',
+        path: `${ROUTE_NAMES.analytics}/`,
+        analytics: true,
+        storeOptions: { portalConfiguration: { enableAnalyticsScreen: true } },
+      },
+      {
+        step: 'Customize reports',
+        path: `${ROUTE_NAMES.reporting}/`,
+        storeOptions: { portalConfiguration: { enableReportingConfigScreen: true } },
+      },
+      {
+        step: 'Fund enrollments across plans',
+        path: `${ROUTE_NAMES.settings}/${MULTI_PLAN_FUNDING_TAB}`,
+        storeOptions: { enterpriseFeatures: { enterpriseMultiPlanFundingEnabled: true } },
+        props: { enableMultiPlanFunding: true },
+      },
+    ])('navigates to $path when the "$step" step is selected', async ({
+      step, path, analytics = false, storeOptions, props = {},
+    }) => {
+      const analyticsFlag = jest.replaceProperty(features, 'ANALYTICS', analytics);
+      const flowUuid = jest.replaceProperty(configuration.ADMIN_ONBOARDING_UUIDS, 'FLOW_MULTI_PLAN_FUNDING_UUID', 'mpf-uuid');
+      global.localStorage.setItem(ONBOARDING_WELCOME_MODAL_COOKIE_NAME, 'true');
+      render(<ToursWithContext store={makeStore(storeOptions)} {...props} />);
+      userEvent.click(await screen.findByText(step));
+      await waitFor(() => {
+        expect(mockNavigate).toHaveBeenCalledWith(`/${ENTERPRISE_SLUG}/admin/${path}`);
+      });
+      analyticsFlag.restore();
+      flowUuid.restore();
+    });
+
+    it('hides the "Fund enrollments across plans" step when its flow UUID is not configured', async () => {
+      global.localStorage.setItem(ONBOARDING_WELCOME_MODAL_COOKIE_NAME, 'true');
+      const store = makeStore({ enterpriseFeatures: { enterpriseMultiPlanFundingEnabled: true } });
+      render(<ToursWithContext store={store} enableMultiPlanFunding />);
+      await screen.findByText('Set up preferences');
+      expect(screen.queryByText('Fund enrollments across plans')).toBeNull();
+    });
+
+    it('closes AdminOnboardingTours and re-opens collapsible when onClose is triggered', async () => {
       global.localStorage.setItem(ONBOARDING_WELCOME_MODAL_COOKIE_NAME, 'true');
       render(<ToursWithContext />);
-      const step = await screen.findByText('Set up preferences');
+
+      const step = await screen.findByText('Track learner progress');
       userEvent.click(step);
+
+      const closeBtn = await screen.findByTestId('close-admin-tour');
+      expect(closeBtn).toBeTruthy();
+
+      userEvent.click(closeBtn);
+
       await waitFor(() => {
-        expect(mockNavigate).toHaveBeenCalledWith(`/${ENTERPRISE_SLUG}/admin/${ROUTE_NAMES.settings}/`);
+        expect(screen.queryByTestId('mock-admin-onboarding-tours')).toBeNull();
+        expect(screen.getByText('Quick Start Guide')).toBeTruthy();
       });
     });
 
@@ -494,7 +580,6 @@ describe('<ProductTours/>', () => {
     beforeEach(() => {
       jest.clearAllMocks();
       global.localStorage.setItem(BROWSE_AND_REQUEST_TOUR_COOKIE_NAME, true);
-      global.localStorage.setItem(LEARNER_DETAIL_PAGE_COOKIE_NAME, true);
       global.localStorage.setItem(LEARNER_DETAIL_PAGE_COOKIE_NAME, true);
       global.localStorage.setItem(PORTAL_APPEARANCE_TOUR_COOKIE_NAME, true);
     });

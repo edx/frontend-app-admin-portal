@@ -5,7 +5,12 @@ import { useParams } from 'react-router';
 import { ALLOCATE_LEARNING_BUDGETS_TARGETS, ADMIN_TOUR_EVENT_NAMES } from '../constants';
 import messages from '../messages';
 import { TourStep } from '../../types';
-import { orderBudgets, useBudgetDetailActivityOverview, useSubsidyAccessPolicy } from '../../../learner-credit-management/data';
+import {
+  orderBudgets,
+  useBudgetDetailActivityOverview,
+  useIsMultiPlanFundingEnabled,
+  useSubsidyAccessPolicy,
+} from '../../../learner-credit-management/data';
 import { useEnterpriseBudgets } from '../../../EnterpriseSubsidiesContext/data/hooks';
 import { configuration } from '../../../../config';
 
@@ -28,13 +33,17 @@ const AllocateLearningBudgetsFlow = ({
   hasSpentTransactions,
   hasContentAssignments,
   intl,
+  isMultiPlanFundingEnabled,
   isOnBudgetPage,
+  isPolicyBudget,
   policyType,
   setCurrentStep,
   targetSelector,
 }: CreateTourFlowsProps & {
   intl: any;
+  isMultiPlanFundingEnabled: boolean;
   isOnBudgetPage: boolean;
+  isPolicyBudget: boolean;
   hasSpentTransactions: boolean;
   hasContentAssignments: boolean;
   policyType: string;
@@ -62,6 +71,23 @@ const AllocateLearningBudgetsFlow = ({
       configuration.ADMIN_ONBOARDING_UUIDS.FLOW_ALLOCATE_BUDGETS_UUID,
     );
   };
+
+  // Multi-plan learner credit: no extra tour step. When the Spent table's "Funded From" column is shown, the
+  // existing Spent-table step (assignment budgets) and Activity step (browse & enroll budgets) also explain split
+  // funding. Otherwise the original copy is used. This mirrors the column's own condition in
+  // `LearnerCreditAllocationTable` (flag + a subsidy access policy budget) rather than looking the header up in the
+  // DOM, which would depend on whether the table had rendered yet.
+  const showFundedFromCopy = isMultiPlanFundingEnabled && isPolicyBudget;
+  const spentTableStepBody = intl.formatMessage(
+    showFundedFromCopy
+      ? messages.allocateLearningBudgetStepSevenAssignmentFundedFrom
+      : messages.allocateLearningBudgetStepSevenAssignment,
+  );
+  const bneActivityStepBody = intl.formatMessage(
+    showFundedFromCopy
+      ? messages.allocateLearningBudgetStepFourBnEFundedFrom
+      : messages.allocateLearningBudgetStepFourBnE,
+  );
 
   if (isOnBudgetPage) {
     if (policyType === 'Assignment') {
@@ -94,10 +120,11 @@ const AllocateLearningBudgetsFlow = ({
           }, {
             target: `#${ALLOCATE_LEARNING_BUDGETS_TARGETS.BUDGET_SPENT_TABLE}`,
             placement: 'top',
-            body: intl.formatMessage(messages.allocateLearningBudgetStepSevenAssignment),
+            body: spentTableStepBody,
             onAdvance: onAllocateAdvance,
             onBack: onAllocateBack,
-          }, {
+          },
+          {
             target: `#${ALLOCATE_LEARNING_BUDGETS_TARGETS.BUDGET_CATALOG_TAB}`,
             placement: 'top',
             body: intl.formatMessage(messages.allocateLearningBudgetStepEightAssignment),
@@ -139,10 +166,11 @@ const AllocateLearningBudgetsFlow = ({
           }, {
             target: `#${ALLOCATE_LEARNING_BUDGETS_TARGETS.BUDGET_SPENT_TABLE}`,
             placement: 'top',
-            body: intl.formatMessage(messages.allocateLearningBudgetStepSevenAssignment),
+            body: spentTableStepBody,
             onAdvance: onAllocateAdvance,
             onBack: onAllocateBack,
-          }, {
+          },
+          {
             target: `#${ALLOCATE_LEARNING_BUDGETS_TARGETS.BUDGET_CATALOG_TAB}`,
             placement: 'top',
             body: intl.formatMessage(messages.allocateLearningBudgetStepEightAssignment),
@@ -199,7 +227,7 @@ const AllocateLearningBudgetsFlow = ({
         }, {
           target: `#${ALLOCATE_LEARNING_BUDGETS_TARGETS.TRACK_BUDGET_ACTIVITY}`,
           placement: 'top',
-          body: intl.formatMessage(messages.allocateLearningBudgetStepFourBnE),
+          body: bneActivityStepBody,
           onAdvance: onAllocateAdvance,
           onBack: onAllocateBack,
         }, {
@@ -226,7 +254,7 @@ const AllocateLearningBudgetsFlow = ({
         }, {
           target: `#${ALLOCATE_LEARNING_BUDGETS_TARGETS.TRACK_BUDGET_ACTIVITY}`,
           placement: 'top',
-          body: intl.formatMessage(messages.allocateLearningBudgetStepFourBnE),
+          body: bneActivityStepBody,
           onAdvance: onAllocateAdvance,
           onBack: onAllocateBack,
         }, {
@@ -273,6 +301,7 @@ const AllocateLearningBudgetsFlow = ({
 const useAllocateLearningBudgetsFlow = (props: CreateTourFlowsProps): Array<TourStep> => {
   const intl = useIntl();
   const params = useParams();
+  const isMultiPlanFundingEnabled = useIsMultiPlanFundingEnabled();
 
   const { data: budgetsOverview } = useEnterpriseBudgets({
     enablePortalLearnerCreditManagementScreen: props.enablePortalLearnerCreditManagementScreen,
@@ -304,13 +333,19 @@ const useAllocateLearningBudgetsFlow = (props: CreateTourFlowsProps): Array<Tour
   const hasContentAssignments = budgetActivityOverview?.contentAssignments?.count > 0;
   const budgetUuid = params['*'];
   const isOnBudgetPage = !!budgetUuid;
+  // The Spent table's "Funded From" column renders for subsidy access policy budgets, not enterprise offers
+  // (`useBudgetId` tells them apart by whether the budget id is a UUID). This is the same budget the flow already
+  // derives `policyType` from, so the tour copy and the column agree without consulting the DOM.
+  const isPolicyBudget = !!subsidyAccessPolicy;
 
   return AllocateLearningBudgetsFlow({
     ...props,
     intl,
     hasSpentTransactions,
     hasContentAssignments,
+    isMultiPlanFundingEnabled,
     isOnBudgetPage,
+    isPolicyBudget,
     policyType,
   });
 };
