@@ -15,6 +15,7 @@ import LearnerCreditAllocationTable from '../LearnerCreditAllocationTable';
 import EnterpriseAccessApiService from '../../../data/services/EnterpriseAccessApiService';
 import { queryClient } from '../../test/testUtils';
 import { configuration } from '../../../config';
+import { SubsidyRequestsContext } from '../../subsidy-requests';
 
 jest.mock('../../../data/services/EnterpriseAccessApiService');
 
@@ -34,13 +35,11 @@ const mockPolicyNames = (namesById) => {
   });
 };
 
-const makeStore = ({ isMultiPlanFundingEnabled = true } = {}) => mockStore({
+const makeStore = () => mockStore({
   portalConfiguration: {
     enterpriseId,
     enterpriseSlug: 'test-enterprise',
     enableLearnerPortal: true,
-    // Backend flag `enterprise_multi_plan_funding_enabled`, camelCased by LmsApiService.fetchEnterpriseBySlug.
-    enterpriseFeatures: { enterpriseMultiPlanFundingEnabled: isMultiPlanFundingEnabled },
   },
 });
 
@@ -89,25 +88,27 @@ const singleBudgetRow = {
 const renderTable = ({
   budgetId = currentPolicyId,
   results = [splitFundedRow, singleBudgetRow],
-  isMultiPlanFundingEnabled = true,
+  enableMultiPlanFunding = true,
 } = {}) => render(
   <IntlProvider locale="en">
     <QueryClientProvider client={queryClient()}>
-      <Provider store={makeStore({ isMultiPlanFundingEnabled })}>
-        <MemoryRouter initialEntries={[`/${budgetId}`]}>
-          <Routes>
-            <Route
-              path="/:budgetId"
-              element={(
-                <LearnerCreditAllocationTable
-                  isLoading={false}
-                  tableData={{ results, itemCount: results.length, pageCount: 1 }}
-                  fetchTableData={jest.fn()}
-                />
-            )}
-            />
-          </Routes>
-        </MemoryRouter>
+      <Provider store={makeStore()}>
+        <SubsidyRequestsContext.Provider value={{ subsidyRequestConfiguration: { enableMultiPlanFunding } }}>
+          <MemoryRouter initialEntries={[`/${budgetId}`]}>
+            <Routes>
+              <Route
+                path="/:budgetId"
+                element={(
+                  <LearnerCreditAllocationTable
+                    isLoading={false}
+                    tableData={{ results, itemCount: results.length, pageCount: 1 }}
+                    fetchTableData={jest.fn()}
+                  />
+              )}
+              />
+            </Routes>
+          </MemoryRouter>
+        </SubsidyRequestsContext.Provider>
       </Provider>
     </QueryClientProvider>
   </IntlProvider>,
@@ -131,29 +132,29 @@ describe('Spent table "Funded from" column (multi-plan learner credit)', () => {
 
   describe('flag off', () => {
     it.each([
-      { enterpriseFeatures: { enterpriseMultiPlanFundingEnabled: false } },
-      { enterpriseFeatures: {} },
-      // The snake_case key is never in Redux (enterprise_features is camelCased on load), so it must not enable the UI.
-      { enterpriseFeatures: { enterprise_multi_plan_funding_enabled: true } },
-    ])('ignores a missing or false backend flag (%p)', ({ enterpriseFeatures }) => {
+      { enableMultiPlanFunding: false },
+      { enableMultiPlanFunding: undefined },
+    ])('ignores a missing or false enterprise-access signal (%p)', ({ enableMultiPlanFunding }) => {
       render(
         <IntlProvider locale="en">
           <QueryClientProvider client={queryClient()}>
-            <Provider store={mockStore({ portalConfiguration: { enterpriseId, enterpriseFeatures } })}>
-              <MemoryRouter initialEntries={[`/${currentPolicyId}`]}>
-                <Routes>
-                  <Route
-                    path="/:budgetId"
-                    element={(
-                      <LearnerCreditAllocationTable
-                        isLoading={false}
-                        tableData={{ results: [singleBudgetRow], itemCount: 1, pageCount: 1 }}
-                        fetchTableData={jest.fn()}
-                      />
-                  )}
-                  />
-                </Routes>
-              </MemoryRouter>
+            <Provider store={makeStore()}>
+              <SubsidyRequestsContext.Provider value={{ subsidyRequestConfiguration: { enableMultiPlanFunding } }}>
+                <MemoryRouter initialEntries={[`/${currentPolicyId}`]}>
+                  <Routes>
+                    <Route
+                      path="/:budgetId"
+                      element={(
+                        <LearnerCreditAllocationTable
+                          isLoading={false}
+                          tableData={{ results: [singleBudgetRow], itemCount: 1, pageCount: 1 }}
+                          fetchTableData={jest.fn()}
+                        />
+                    )}
+                    />
+                  </Routes>
+                </MemoryRouter>
+              </SubsidyRequestsContext.Provider>
             </Provider>
           </QueryClientProvider>
         </IntlProvider>,
@@ -162,7 +163,7 @@ describe('Spent table "Funded from" column (multi-plan learner credit)', () => {
     });
 
     it('renders the Spent table exactly as before, with no multi-plan UI', () => {
-      renderTable({ isMultiPlanFundingEnabled: false });
+      renderTable({ enableMultiPlanFunding: false });
       expect(screen.getByText('Enrollment details')).toBeInTheDocument();
       expect(screen.queryByText('Funded From')).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /View details/ })).not.toBeInTheDocument();

@@ -18,6 +18,9 @@ export interface TourStep {
   | 'left' | 'left-start' | 'left-end';
   title?: ReactNode;
   body: ReactNode;
+  // Per-step button labels; default to the tour's own.
+  advanceButtonText?: ReactNode;
+  endButtonText?: ReactNode;
   onAdvance?: (advanceEventName: string) => void;
   onBack?: (backEventName: string) => void;
   onEnd?: (endEventName: string, flowUuid?: string) => void;

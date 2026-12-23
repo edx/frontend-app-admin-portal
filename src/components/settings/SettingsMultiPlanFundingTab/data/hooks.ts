@@ -1,4 +1,3 @@
-import { useContext } from 'react';
 import dayjs from 'dayjs';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { camelCaseObject } from '@edx/frontend-platform/utils';
@@ -6,7 +5,6 @@ import type { AxiosResponse } from 'axios';
 
 import EnterpriseAccessApiService from '../../../../data/services/EnterpriseAccessApiService';
 import { fetchPaginatedResults } from '../../../AuditTrail/data/utils';
-import { SubsidyRequestsContext } from '../../../subsidy-requests';
 import {
   learnerCreditManagementQueryKeys,
   useIsMultiPlanFundingEnabled,
@@ -66,15 +64,11 @@ export const transformMultiPlanFundingPlan = (policy: SubsidyAccessPolicy): Mult
 };
 
 /**
- * Whether the multi-plan funding opt-in UI should be shown: the frontend flag is on AND multi-plan funding is
- * turned on for this customer (`enable_multi_plan_funding` on the enterprise-access customer configuration, set
- * by ECS). Hidden otherwise (ENT-12446 AC 2).
+ * Whether the multi-plan funding opt-in UI should be shown: multi-plan funding is turned on for this customer
+ * (`enable_multi_plan_funding` on the enterprise-access customer configuration, set by ECS). Hidden otherwise
+ * (ENT-12446 AC 2).
  */
-export const useIsMultiPlanFundingOptInVisible = (): boolean => {
-  const isMultiPlanFundingEnabled = useIsMultiPlanFundingEnabled();
-  const { subsidyRequestConfiguration } = useContext(SubsidyRequestsContext) || {};
-  return isMultiPlanFundingEnabled && subsidyRequestConfiguration?.enableMultiPlanFunding === true;
-};
+export const useIsMultiPlanFundingOptInVisible = (): boolean => useIsMultiPlanFundingEnabled();
 
 // Fetches every page of the customer's active policies, so customers with more budgets than fit on one API page
 // can still manage all of them.
