@@ -54,7 +54,6 @@ const FundingSettingsCell = ({ row }) => {
       to={row.original.fundingSettingsPath}
       variant="outline-primary"
       size="sm"
-      id={row.index === 0 ? MULTI_PLAN_FUNDING_SETTINGS_TARGETS.FIRST_ACTION : undefined}
       aria-label={intl.formatMessage(messages.fundingSettingsButtonAriaLabel, { planName: row.original.name })}
     >
       <FormattedMessage {...messages.fundingSettingsButton} />
@@ -79,7 +78,7 @@ const SettingsMultiPlanFundingTab = ({ enterpriseId, enterpriseSlug }) => {
 
   return (
     <section>
-      <p id={MULTI_PLAN_FUNDING_SETTINGS_TARGETS.TAB_DESCRIPTION} className="mb-2">
+      <p className="mb-2">
         <FormattedMessage {...messages.tabDescription} />
       </p>
       <p className="mb-4">
@@ -109,11 +108,7 @@ const SettingsMultiPlanFundingTab = ({ enterpriseId, enterpriseSlug }) => {
                 Cell: BalanceCell,
               },
               {
-                Header: (
-                  <span id={MULTI_PLAN_FUNDING_SETTINGS_TARGETS.POOL_STATUS_HEADER}>
-                    {intl.formatMessage(messages.drawDownColumn)}
-                  </span>
-                ),
+                Header: intl.formatMessage(messages.drawDownColumn),
                 accessor: 'isMultiPlanEligible',
                 Cell: PoolStatusCell,
                 // react-table's default `alphanumeric` comparator stringifies booleans to '', which would leave

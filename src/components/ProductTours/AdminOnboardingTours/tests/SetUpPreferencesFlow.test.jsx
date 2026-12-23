@@ -1,7 +1,5 @@
 import React from 'react';
 import { renderHook } from '@testing-library/react';
-import { Provider } from 'react-redux';
-import configureMockStore from 'redux-mock-store';
 import { IntlProvider } from '@edx/frontend-platform/i18n';
 import messages from '../messages';
 import SetUpPreferencesFlow from '../flows/SetUpPreferencesFlow';
@@ -18,29 +16,17 @@ jest.mock('@edx/frontend-platform/i18n', () => ({
   }),
 }));
 
-const mockStore = configureMockStore();
-
 const mockHandleEndTour = jest.fn();
 
 const renderWithMock = ({
-  isMultiPlanFundingEnabled = false,
-  isCustomerSwitchOn = false,
+  enableMultiPlanFunding = false,
   props = { handleEndTour: mockHandleEndTour },
 } = {}) => {
-  const store = mockStore({
-    portalConfiguration: {
-      enterpriseFeatures: { enterpriseMultiPlanFundingEnabled: isMultiPlanFundingEnabled },
-    },
-  });
   const wrapper = ({ children }) => (
     <IntlProvider locale="en" messages={{}}>
-      <Provider store={store}>
-        <SubsidyRequestsContext.Provider
-          value={{ subsidyRequestConfiguration: { enableMultiPlanFunding: isCustomerSwitchOn } }}
-        >
-          {children}
-        </SubsidyRequestsContext.Provider>
-      </Provider>
+      <SubsidyRequestsContext.Provider value={{ subsidyRequestConfiguration: { enableMultiPlanFunding } }}>
+        {children}
+      </SubsidyRequestsContext.Provider>
     </IntlProvider>
   );
   return renderHook(() => SetUpPreferencesFlow(props), { wrapper });
@@ -81,9 +67,9 @@ describe('useSetUpPreferencesFlow', () => {
   });
 
   describe('multi-plan funding copy', () => {
-    it('mentions Multi-plan funding in the existing step when the flag and customer switch are on and the tab is rendered', () => {
+    it('mentions Multi-plan funding in the existing step when the customer switch is on and the tab is rendered', () => {
       renderMultiPlanFundingTab();
-      const { result } = renderWithMock({ isMultiPlanFundingEnabled: true, isCustomerSwitchOn: true });
+      const { result } = renderWithMock({ enableMultiPlanFunding: true });
       const flow = result.current;
 
       expect(flow).toHaveLength(1);
@@ -98,24 +84,15 @@ describe('useSetUpPreferencesFlow', () => {
     // The step points at the Settings sidebar link, so it is normally built from another page, before the tab is
     // mounted. The copy must still match what the admin will find once they follow the step.
     it('mentions Multi-plan funding even when the tab is not in the DOM yet', () => {
-      const { result } = renderWithMock({ isMultiPlanFundingEnabled: true, isCustomerSwitchOn: true });
+      const { result } = renderWithMock({ enableMultiPlanFunding: true });
       const flow = result.current;
 
       expect(flow).toHaveLength(1);
       expect(flow[0].body).toBe(messages.viewSetUpPreferencesWithMultiPlanFunding.defaultMessage);
     });
 
-    it.each([
-      { isMultiPlanFundingEnabled: false, isCustomerSwitchOn: true, tabRendered: true },
-      { isMultiPlanFundingEnabled: true, isCustomerSwitchOn: false, tabRendered: true },
-      { isMultiPlanFundingEnabled: false, isCustomerSwitchOn: false, tabRendered: false },
-    ])('keeps the original copy when either gate is off (%p)', ({
-      isMultiPlanFundingEnabled, isCustomerSwitchOn, tabRendered,
-    }) => {
-      if (tabRendered) {
-        renderMultiPlanFundingTab();
-      }
-      const { result } = renderWithMock({ isMultiPlanFundingEnabled, isCustomerSwitchOn });
+    it('keeps the original copy when the customer switch is off', () => {
+      const { result } = renderWithMock({ enableMultiPlanFunding: false });
       const flow = result.current;
 
       expect(flow).toHaveLength(1);
