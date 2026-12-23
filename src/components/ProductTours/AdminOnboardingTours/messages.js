@@ -420,23 +420,52 @@ const messages = defineMessages({
   },
   multiPlanFundingStepOneBody: {
     id: 'adminPortal.productTours.adminOnboarding.multiPlanFunding.body.1',
-    defaultMessage: 'These are your learner credit plans. Add plans to the shared pool so enrollments can automatically draw funds from any eligible plan.',
-    description: 'Description for the multi-plan funding settings tour step one — plans table overview',
+    defaultMessage: 'When a learner\'s assigned plan runs low mid-enrollment, edX can now automatically draw the rest '
+      + 'from another eligible plan — no manual transfer needed. Turn it on per plan from this tab.',
+    description: 'Description for the multi-plan funding settings tour step one — the Multi-plan funding settings tab',
+  },
+  multiPlanFundingStepTwoTitle: {
+    id: 'adminPortal.productTours.adminOnboarding.multiPlanFunding.title.2',
+    defaultMessage: 'Add a plan to the pool',
+    description: 'Title for the multi-plan funding settings tour step two — the funding settings switch',
   },
   multiPlanFundingStepTwoBody: {
     id: 'adminPortal.productTours.adminOnboarding.multiPlanFunding.body.2',
-    defaultMessage: 'Select "Funding settings" to open a plan\'s detail page, where you can toggle the plan into the shared pool.',
-    description: 'Description for the multi-plan funding settings tour step two — funding settings button',
+    defaultMessage: 'Flip this on to let this plan\'s balance be used automatically once a learner\'s primary plan '
+      + 'runs out. edX always drains the plan nearest to expiration first.',
+    description: 'Description for the multi-plan funding settings tour step two — the funding settings switch',
+  },
+  multiPlanFundingStepThreeTitle: {
+    id: 'adminPortal.productTours.adminOnboarding.multiPlanFunding.title.3',
+    defaultMessage: 'Confirm before it\'s live',
+    description: 'Title for the multi-plan funding settings tour step three — the confirmation dialog',
   },
   multiPlanFundingStepThreeBody: {
     id: 'adminPortal.productTours.adminOnboarding.multiPlanFunding.body.3',
-    defaultMessage: 'When you enable a plan, a confirmation dialog appears before the change goes live. Plans in the pool show "In Pool" here.',
-    description: 'Description for the multi-plan funding settings tour step three — confirm before live',
+    defaultMessage: 'We\'ll always ask you to confirm once more before adding a plan to the pool — the draw order '
+      + 'can\'t be changed later, so take a look at how it works first.',
+    description: 'Description for the multi-plan funding settings tour step three — the confirmation dialog',
+  },
+  multiPlanFundingStepFourTitle: {
+    id: 'adminPortal.productTours.adminOnboarding.multiPlanFunding.title.4',
+    defaultMessage: 'You\'re all set',
+    description: 'Title for the multi-plan funding settings tour step four — completion',
   },
   multiPlanFundingStepFourBody: {
     id: 'adminPortal.productTours.adminOnboarding.multiPlanFunding.body.4',
-    defaultMessage: 'You\'re all set! Plans in the pool share funds automatically. The plan closest to expiration is used first—no manual selection needed.',
+    defaultMessage: 'This plan now participates in multi-plan draw-down. Come back to this tab anytime to see which '
+      + 'plans are pooled, or turn it off the same way.',
     description: 'Description for the multi-plan funding settings tour step four — completion',
+  },
+  multiPlanFundingKeepGoing: {
+    id: 'adminPortal.productTours.adminOnboarding.multiPlanFunding.keepGoing',
+    defaultMessage: 'Keep going',
+    description: 'Button that moves the multi-plan funding settings tour to its next step',
+  },
+  multiPlanFundingDone: {
+    id: 'adminPortal.productTours.adminOnboarding.multiPlanFunding.done',
+    defaultMessage: 'Done',
+    description: 'Button that finishes the multi-plan funding settings tour',
   },
   completeTourModalTitle: {
     id: 'adminPortal.productTours.adminOnboarding.completeTour.modalTitle',

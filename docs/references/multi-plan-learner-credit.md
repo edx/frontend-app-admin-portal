@@ -92,17 +92,56 @@ flow.
   (the enterprise-access gate). That step points at the Settings **sidebar link**, so it is usually built from another
   page, before the tab is mounted — the decision is made from the gates, not from a DOM lookup.
 
-### `MultiPlanFundingSettingsFlow` (its own four-step flow)
+### `useMultiPlanFundingSettingsFlow` (its own four-step flow)
 
-A separate flow for the Settings > Multi-plan funding tab, registered in `AdminOnboardingTour.tsx` via
-`MULTI_PLAN_FUNDING_SETTINGS_TARGETS`:
+A separate flow, started from the Quick Start Guide's "Fund enrollments across plans" entry (which opens
+Settings > Multi-plan funding). It is registered in `AdminOnboardingTour.tsx` via
+`MULTI_PLAN_FUNDING_SETTINGS_TARGETS`; every id it points at must be listed there, or the tour loses the flow when it
+changes page.
 
-| Step | Target | Covers |
-| --- | --- | --- |
-| 1 | `#multi-plan-funding-plans-table` | The plans table |
-| 2 | `#multi-plan-funding-first-action` | The first row's "Funding settings" button |
-| 3 | `#multi-plan-funding-pool-status` | The pool status column header |
-| 4 | `#multi-plan-funding-tab-description` | The tab intro, and ends the flow |
+| Step | Page | Target | Covers |
+| --- | --- | --- | --- |
+| 1 | Plans tab | `#multi-plan-funding-settings-tab` | The "Multi-plan funding" tab. "Keep going" opens a plan |
+| 2 | Plan page | `#multi-plan-funding-switch` | The funding settings switch |
+| 3 | Plan page | `#multi-plan-funding-confirm-enable` | The confirmation dialog's Enable button (preview) |
+| 4 | Plan page | `#multi-plan-funding-how-it-works` | The "How it works" alert (preview), and ends the flow |
+
+- **The tour never saves.** Steps 3 and 4 are previews: the flow sets `MultiPlanFundingTourPreviewContext`
+  (`settings/SettingsMultiPlanFundingTab/data/tourPreview.tsx`, provided by `EnterpriseAppContextProvider`) and the
+  plan page renders the switch on, the "How it works" alert, or `MultiPlanFundingConfirmPreview`. `ProductTours`
+  clears the preview whenever the tour closes (Done, the close button or Escape).
+- **Plan-page targets are hidden, never unmounted.** Paragon's `Checkpoint` looks up the *previous* step's target
+  one render after the step changes and calls `getBoundingClientRect()` on it with no null guard, so a target that
+  unmounts as the tour steps off it throws `Cannot read properties of null`. Step 2 therefore sets a `SWITCH`
+  preview, which renders nothing extra but keeps the tour "on this plan", and the plan page keeps the confirmation
+  copy and the "How it works" alert mounted for every plan-page step, hiding the inapplicable one with `d-none`.
+- **Step 3 is a copy of the dialog, not the real `ConfirmationModal`.** The modal would trap keyboard focus away
+  from the tour's buttons, and its Enable button would save. The copy is `aria-hidden`, can't be clicked or focused,
+  and sits under the tour overlay (`settings.scss`).
+- **Which plan is toured:** the first plan that can join the pool and isn't in it yet, else the first that can join.
+  With no such plan the flow is just step 1, ending with "Done" - but only once the plans query has settled, or the
+  tour flashes "1 of 1" with a Done button before resolving to "1 of 4". The flow loads that plan while step 1 shows, so the
+  plan page renders its switch as soon as the tour moves there.
+- **"N of 4" counter:** Paragon's `ProductTour` drops checkpoints whose target isn't in the DOM and counts only the
+  rest. Every step therefore reuses the one target that is on the page, so all four stay counted across both pages.
+- **Surviving the page change: the step comes from the pathname.** `ProductTours` renders `AdminOnboardingTours`
+  only while the target is truthy, and `AdminOnboardingTours` clears the target during a page transition, so the
+  tour **unmounts and remounts** and its `useState` `currentStep` goes back to 0. The three older multi-page flows
+  are built for this - they call `setCurrentStep(0)` and start each page at index 0 - but this flow keeps one 0-3
+  sequence, so it derives the step from the pathname instead:
+  `activeStep = max(currentStep, isOnPlanPage ? 1 : 0)`, and syncs `currentStep` to it.
+
+  Two earlier attempts failed and are worth not repeating. Anchoring every checkpoint to
+  `steps[currentStep].target` breaks on the remount, because `currentStep` is 0 there and step 1's target is the
+  settings tab, which the plan page does not render - Paragon prunes all four checkpoints and the tour silently
+  vanishes with no error. Anchoring them to `` `#${targetSelector}` `` is worse: `AdminOnboardingTours` reads
+  `steps[currentStep].target` to decide the next target, so the flow feeds its own anchor back in and the target
+  sticks on the settings tab forever. Only the pathname is already correct on the render `navigate` causes, which
+  is why it, and not `targetSelector` or `currentStep`, decides the page. The current step therefore keeps its own
+  real target and only the other three borrow it.
+
+  `MultiPlanFundingTourNavigation.test.jsx` locks this in by walking all four steps through a real router and a
+  parent that unmounts the tour the way `ProductTours` does.
 
 **`FLOW_MULTI_PLAN_FUNDING_UUID` is required.** The flow completes through
 `configuration.ADMIN_ONBOARDING_UUIDS.FLOW_MULTI_PLAN_FUNDING_UUID` (env `FLOW_MULTI_PLAN_FUNDING_UUID`). Without
@@ -111,9 +150,6 @@ and the Quick Start Guide's "all steps completed" check (completed flows vs. vis
 `TourCollapsible` therefore hides the "Fund enrollments across plans" step until the UUID is set. Set it alongside
 the other `FLOW_*_UUID` values per environment, with a matching onboarding flow record in the LMS.
 
-Step 2's target only exists when the table has at least one row. Paragon's `ProductTour` prunes checkpoints whose
-targets aren't in the DOM, so an empty table drops that step; see "Known gaps" below.
-
 ## Testing locally
 
 To see the UI locally, the enterprise-access customer configuration response must return
@@ -121,6 +157,46 @@ To see the UI locally, the enterprise-access customer configuration response mus
 
 - turn on the `enterprise_access.multi_plan_funding` waffle switch, and
 - set `enable_multi_plan_funding` on the customer's `SubsidyRequestCustomerConfiguration`.
+
+## Rollout (stage and prod)
+
+Two different kinds of control decide whether a multi-plan surface shows, and they are easy to confuse:
+
+| | Where it lives | Scope | Changes without a deploy? |
+| --- | --- | --- | --- |
+| `enterprise_access.multi_plan_funding` WaffleSwitch | enterprise-access Django admin | All customers | Yes |
+| `enable_multi_plan_funding` on the customer config | enterprise-access Django admin | One customer | Yes |
+| `FLOW_MULTI_PLAN_FUNDING_UUID` | edx-internal `*_config.yml` | The whole environment | No, needs a build |
+| `ENTERPRISE_SUPPORT_MULTI_PLAN_FUNDING_URL` | edx-internal `*_config.yml` | The whole environment | No, needs a build |
+
+The two env values are **constants, not gates**. They are identical for every customer in an environment and never
+vary per enterprise. Once each is set, its presence check is permanently true and the only thing still deciding
+visibility is the pair of Django flags. `FLOW_MULTI_PLAN_FUNDING_UUID` is the primary key of the LMS onboarding
+flow record: the portal POSTs it to `complete_tour_flow/` when the admin finishes, and matches it against the
+admin's `completed_tour_flows` to tick the checklist. It gates visibility only to avoid shipping a step that can
+never be ticked (see above).
+
+Both values are missing from `frontends/frontend-app-admin-portal/{stage,prod}_config.yml` in edx-internal, so
+they must be added there before the pilot.
+
+`FLOW_MULTI_PLAN_FUNDING_UUID` must match an `enterprise.OnboardingFlow` row (edx-enterprise), created in that
+environment's LMS Django admin at `/admin/enterprise/onboardingflow/` with `title` set and `active` ticked. Its
+`uuid` is the primary key, `editable=False` with a `uuid4` default, so **Django generates it and you cannot choose
+it** - create the row first, then copy the generated UUID out of the changelist. Stage and prod UUIDs therefore
+always differ, like every other `FLOW_*_UUID`. `complete_tour_flow/` resolves the UUID with `get_object_or_404`,
+so a UUID with no matching row makes the tour render normally and then 404 on Done, leaving the step permanently
+unticked.
+
+Order to roll out, per environment:
+
+1. Create the `OnboardingFlow` row in that environment's LMS Django admin; copy its generated UUID.
+2. Merge the edx-internal config change adding both values, and let the MFE rebuild and deploy.
+3. Turn the `enterprise_access.multi_plan_funding` WaffleSwitch on.
+4. Set `enable_multi_plan_funding` on each pilot customer.
+
+Steps 1-2 are once per environment; steps 3-4 are the dynamic controls. After step 2, turning a customer on or off
+in Django admin takes effect on their next page load, with no deploy. Doing step 3 or 4 before step 2 is harmless
+but the tour entry stays hidden, which reads as a bug.
 
 ## Companion PRs
 
@@ -143,9 +219,9 @@ To see the UI locally, the enterprise-access customer configuration response mus
   until both land.
 - Final help article URL per environment (ECS/CS).
 - Tour checkpoint pruning: `AdminOnboardingTours.tsx` indexes the *unfiltered* flow for `CheckpointOverlay` while
-  Paragon's `ProductTour` renders the *filtered* checkpoint list. When a target is absent (e.g. step 2 of
-  `MultiPlanFundingSettingsFlow` with an empty plans table, or during a cold navigation while plans load) the
-  spotlight and the tooltip can point at different steps. The fix belongs in the shared tour components, since all
+  Paragon's `ProductTour` renders the *filtered* checkpoint list. When a target is absent (e.g. during a cold
+  navigation while a page loads) the spotlight and the tooltip can point at different steps.
+  `useMultiPlanFundingSettingsFlow` sidesteps this by keeping every step's target on the page (see above). The fix belongs in the shared tour components, since all
   seven flows share that indexing, so it is tracked separately rather than reworked here.
 - Design sign-off on tour copy and the deviations listed in the ENT-12457 PR (single settings tab instead of
   Figma's inner "Plans / Multi plan funding" tabs; "Not in Pool" badge; "View details" instead of Figma's

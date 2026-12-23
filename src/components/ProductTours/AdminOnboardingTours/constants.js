@@ -1,3 +1,5 @@
+import { MULTI_PLAN_FUNDING_TAB_TOUR_TARGET } from '../../settings/SettingsMultiPlanFundingTab/constants';
+
 // Track learner progress - LPR flow
 export const TRACK_LEARNER_PROGRESS_TARGETS = {
   LEARNER_PROGRESS_SIDEBAR: 'learner-progress-sidebar',
@@ -87,13 +89,15 @@ export const ALLOCATE_LEARNING_BUDGETS_TARGETS = {
   LEARNER_CREDIT_MANAGEMENT_BREADCRUMBS: 'learner-credit-management-breadcrumbs',
 };
 
-// Multi-plan funding settings tour targets. The Settings > Multi-plan funding tab renders these ids and
-// `MultiPlanFundingSettingsFlow` walks them.
+// Multi-plan funding settings tour targets, walked by `useMultiPlanFundingSettingsFlow`. Every id the flow points at
+// must be listed here so `AdminOnboardingTour` keeps mapping it to this flow as the tour moves between pages.
 export const MULTI_PLAN_FUNDING_SETTINGS_TARGETS = {
+  // Quick Start Guide entry: selecting it opens Settings > Multi-plan funding.
   PLANS_TABLE: 'multi-plan-funding-plans-table',
-  FIRST_ACTION: 'multi-plan-funding-first-action',
-  POOL_STATUS_HEADER: 'multi-plan-funding-pool-status',
-  TAB_DESCRIPTION: 'multi-plan-funding-tab-description',
+  TAB: MULTI_PLAN_FUNDING_TAB_TOUR_TARGET,
+  FUNDING_SWITCH: 'multi-plan-funding-switch',
+  CONFIRM_ENABLE: 'multi-plan-funding-confirm-enable',
+  HOW_IT_WORKS: 'multi-plan-funding-how-it-works',
 };
 
 // targets that will trigger an index reset
