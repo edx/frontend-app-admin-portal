@@ -147,6 +147,10 @@ export const transformUtilizationTableSubsidyTransactionResults = results => res
   // budget. Shape: { splitRecordUuid, state, totalQuantity, legs: [{ legOrder, subsidyAccessPolicyUuid,
   // quantity, reversed, ... }] }. Quantities are in USD cents.
   splitFunding: result.splitFunding ?? null,
+  // Approval details (UX: "Spent Details" modal). Present only when the list request opts in with
+  // `includeApprovalDetails` (see `useBudgetRedemptions`); null when the spend wasn't request-based.
+  approvedBy: result.approvedBy ?? null,
+  approvedOn: result.approvedOn ?? null,
 }));
 
 /**

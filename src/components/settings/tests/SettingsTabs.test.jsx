@@ -172,34 +172,20 @@ describe('<SettingsTabs />', () => {
 });
 
 describe('<SettingsTabs /> multi-plan funding tab', () => {
-  const storeWithFlag = (isMultiPlanFundingEnabled) => getMockStore({
-    portalConfiguration: {
-      ...initialStore.portalConfiguration,
-      enterpriseFeatures: { enterpriseMultiPlanFundingEnabled: isMultiPlanFundingEnabled },
-    },
-  });
-
   it.each([
-    { isMultiPlanFundingEnabled: false, enableMultiPlanFunding: true },
-    { isMultiPlanFundingEnabled: true, enableMultiPlanFunding: false },
-    { isMultiPlanFundingEnabled: true, enableMultiPlanFunding: undefined },
-  ])('is hidden unless the flag and the customer switch are both on (%p)', ({
-    isMultiPlanFundingEnabled, enableMultiPlanFunding,
-  }) => {
+    { enableMultiPlanFunding: false },
+    { enableMultiPlanFunding: undefined },
+  ])('is hidden unless the customer switch is on (%p)', ({ enableMultiPlanFunding }) => {
     render(
-      <SettingsTabsWithRouter
-        store={storeWithFlag(isMultiPlanFundingEnabled)}
-        subsidyRequestConfiguration={{ enableMultiPlanFunding }}
-      />,
+      <SettingsTabsWithRouter subsidyRequestConfiguration={{ enableMultiPlanFunding }} />,
     );
     expect(screen.queryByText('Multi-plan funding')).not.toBeInTheDocument();
   });
 
-  it('falls back to the first tab when navigating directly to multi_plan_funding with flag off', () => {
+  it('falls back to the first tab when navigating directly to multi_plan_funding with the switch off', () => {
     render(
       <SettingsTabsWithRouter
-        store={storeWithFlag(false)}
-        subsidyRequestConfiguration={{ enableMultiPlanFunding: true }}
+        subsidyRequestConfiguration={{ enableMultiPlanFunding: false }}
         initialEntries={['/sluggy/admin/settings/multi_plan_funding']}
       />,
     );
@@ -209,12 +195,9 @@ describe('<SettingsTabs /> multi-plan funding tab', () => {
     expect(firstTab).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('is shown with a tour target when the flag and the customer switch are on', () => {
+  it('is shown with a tour target when the customer switch is on', () => {
     render(
-      <SettingsTabsWithRouter
-        store={storeWithFlag(true)}
-        subsidyRequestConfiguration={{ enableMultiPlanFunding: true }}
-      />,
+      <SettingsTabsWithRouter subsidyRequestConfiguration={{ enableMultiPlanFunding: true }} />,
     );
     const tabLabel = screen.getByText('Multi-plan funding');
     expect(tabLabel).toHaveAttribute('id', 'multi-plan-funding-settings-tab');
@@ -224,7 +207,6 @@ describe('<SettingsTabs /> multi-plan funding tab', () => {
   it('selects the multi-plan funding tab when navigated to directly', () => {
     render(
       <SettingsTabsWithRouter
-        store={storeWithFlag(true)}
         subsidyRequestConfiguration={{ enableMultiPlanFunding: true }}
         initialEntries={['/sluggy/admin/settings/multi_plan_funding']}
       />,
