@@ -28,4 +28,11 @@ describe('useIsMultiPlanFundingEnabled', () => {
     const { result } = renderHook(() => useIsMultiPlanFundingEnabled(), { wrapper });
     expect(result.current).toBe(false);
   });
+
+  // `SubsidyRequestsContext` is created without a default value, so a consumer rendered outside the provider
+  // reads `undefined`. The hook must fall back to disabled rather than throw.
+  it('is disabled, and does not throw, with no SubsidyRequestsContext provider mounted', () => {
+    const { result } = renderHook(() => useIsMultiPlanFundingEnabled());
+    expect(result.current).toBe(false);
+  });
 });

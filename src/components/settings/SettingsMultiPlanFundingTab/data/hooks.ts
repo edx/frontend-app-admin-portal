@@ -5,10 +5,7 @@ import type { AxiosResponse } from 'axios';
 
 import EnterpriseAccessApiService from '../../../../data/services/EnterpriseAccessApiService';
 import { fetchPaginatedResults } from '../../../AuditTrail/data/utils';
-import {
-  learnerCreditManagementQueryKeys,
-  useIsMultiPlanFundingEnabled,
-} from '../../../learner-credit-management/data';
+import { learnerCreditManagementQueryKeys } from '../../../learner-credit-management/data';
 import type { SubsidyAccessPolicy } from '../../../learner-credit-management/data/types';
 
 // Per the tech spec (KD-9), only per-learner spend budgets with Browse & Request off can join the pool.
@@ -62,13 +59,6 @@ export const transformMultiPlanFundingPlan = (policy: SubsidyAccessPolicy): Mult
     canJoinPool: canJoinMultiPlanPool(policy),
   };
 };
-
-/**
- * Whether the multi-plan funding opt-in UI should be shown: multi-plan funding is turned on for this customer
- * (`enable_multi_plan_funding` on the enterprise-access customer configuration, set by ECS). Hidden otherwise
- * (ENT-12446 AC 2).
- */
-export const useIsMultiPlanFundingOptInVisible = (): boolean => useIsMultiPlanFundingEnabled();
 
 // Fetches every page of the customer's active policies, so customers with more budgets than fit on one API page
 // can still manage all of them.

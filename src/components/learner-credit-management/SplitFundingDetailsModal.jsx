@@ -12,17 +12,17 @@ const formatAmount = (amount) => formatPrice(amount, { minimumFractionDigits: 2 
 
 const messages = defineMessages({
   fundedOn: {
-    id: 'lcm.budget.detail.page.spent.split.funding.modal.funded.on',
+    id: 'lcm.budget.detail.page.spent.split.funding.modal.summary.funded.on',
     defaultMessage: 'Funded on',
     description: 'Label for the date the split-funded enrollment was paid for',
   },
   approvedBy: {
-    id: 'lcm.budget.detail.page.spent.split.funding.modal.approved.by',
+    id: 'lcm.budget.detail.page.spent.split.funding.modal.summary.approved.by',
     defaultMessage: 'Approved by',
     description: 'Label for the admin who approved the split-funded enrollment',
   },
   approvedOn: {
-    id: 'lcm.budget.detail.page.spent.split.funding.modal.approved.on',
+    id: 'lcm.budget.detail.page.spent.split.funding.modal.summary.approved.on',
     defaultMessage: 'Approved on',
     description: 'Label for the date the split-funded enrollment was approved',
   },
