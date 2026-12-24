@@ -104,7 +104,7 @@ flow.
   the existing Spent-table step (assignment budgets) and Activity step (browse & enroll and invite-only browse &
   enroll budgets, the only budgets that can be split-funded) also explain split funding.
 - `SetUpPreferencesFlow`: no new step. The existing "Set up preferences" step swaps in copy that also mentions
-  Multi-plan funding (`viewSetUpPreferencesWithMultiPlanFunding`) when `useIsMultiPlanFundingOptInVisible()` is true
+  Multi-plan funding (`viewSetUpPreferencesWithMultiPlanFunding`) when `useIsMultiPlanFundingEnabled()` is true
   (the enterprise-access gate). That step points at the Settings **sidebar link**, so it is usually built from another
   page, before the tab is mounted — the decision is made from the gates, not from a DOM lookup.
 
