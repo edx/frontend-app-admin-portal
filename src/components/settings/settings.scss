@@ -1,5 +1,17 @@
 @import "~@edx/brand/paragon/variables";
 
+// Centered like the confirmation modal it stands in for, but under the admin tour's overlay (z-index 1050) so the
+// tour can spotlight its Enable button.
+.multi-plan-funding-confirm-preview {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 1040;
+  width: min(32rem, calc(100vw - 2rem));
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
 .lms-card-content .pgn__card-header-content {
   flex-grow: 1 !important;
 }

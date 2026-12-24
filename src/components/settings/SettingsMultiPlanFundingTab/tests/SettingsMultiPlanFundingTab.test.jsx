@@ -18,6 +18,8 @@ import SettingsMultiPlanFundingTab from '..';
 import MultiPlanFundingPlanPage from '../MultiPlanFundingPlanPage';
 import EnterpriseAccessApiService from '../../../../data/services/EnterpriseAccessApiService';
 import { SubsidyRequestsContext } from '../../../subsidy-requests';
+import { MULTI_PLAN_FUNDING_TOUR_PREVIEW, MultiPlanFundingTourPreviewContext } from '../data/tourPreview';
+import { MULTI_PLAN_FUNDING_SETTINGS_TARGETS } from '../../../ProductTours/AdminOnboardingTours/constants';
 import { queryClient } from '../../../test/testUtils';
 import { configuration } from '../../../../config';
 
@@ -60,6 +62,7 @@ const renderWithProviders = (ui, {
   initialEntries = ['/'],
   path = '/',
   enableMultiPlanFunding = true,
+  tourPreview = null,
 } = {}) => {
   const store = mockStore({
     portalConfiguration: {
@@ -72,12 +75,14 @@ const renderWithProviders = (ui, {
       <QueryClientProvider client={queryClient()}>
         <Provider store={store}>
           <SubsidyRequestsContext.Provider value={{ subsidyRequestConfiguration: { enableMultiPlanFunding } }}>
-            <MemoryRouter initialEntries={initialEntries}>
-              <Routes>
-                <Route path={path} element={ui} />
-                <Route path="*" element={<div>Other page</div>} />
-              </Routes>
-            </MemoryRouter>
+            <MultiPlanFundingTourPreviewContext.Provider value={{ preview: tourPreview, setPreview: jest.fn() }}>
+              <MemoryRouter initialEntries={initialEntries}>
+                <Routes>
+                  <Route path={path} element={ui} />
+                  <Route path="*" element={<div>Other page</div>} />
+                </Routes>
+              </MemoryRouter>
+            </MultiPlanFundingTourPreviewContext.Provider>
           </SubsidyRequestsContext.Provider>
         </Provider>
       </QueryClientProvider>
@@ -396,5 +401,101 @@ describe('<MultiPlanFundingPlanPage />', () => {
     expect(await screen.findByText(/This plan can’t join the shared pool/)).toBeInTheDocument();
     expect(screen.queryByRole('switch')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save Changes' })).not.toBeInTheDocument();
+  });
+
+  describe('admin tour preview', () => {
+    const preview = (step, previewPlanId = planId) => ({ tourPreview: { planId: previewPlanId, step } });
+
+    beforeEach(() => {
+      EnterpriseAccessApiService.retrieveSubsidyAccessPolicy.mockResolvedValue({ data: makePolicy() });
+    });
+
+    it('wraps the funding settings switch in the tour target, with no preview by default', async () => {
+      renderPage();
+
+      const switchControl = await screen.findByRole('switch', { name: /Add this plan to the shared pool/ });
+      expect(document.getElementById(MULTI_PLAN_FUNDING_SETTINGS_TARGETS.FUNDING_SWITCH))
+        .toContainElement(switchControl);
+      // Only the tour disables it; off-tour the page is fully usable.
+      expect(switchControl).toBeEnabled();
+      expect(screen.queryByTestId('multi-plan-funding-confirm-preview')).not.toBeInTheDocument();
+      expect(document.getElementById(MULTI_PLAN_FUNDING_SETTINGS_TARGETS.HOW_IT_WORKS)).toBeNull();
+    });
+
+    it('shows a non-interactive copy of the confirmation, with the switch still off', async () => {
+      renderPage(preview(MULTI_PLAN_FUNDING_TOUR_PREVIEW.CONFIRM));
+
+      const confirmPreview = await screen.findByTestId('multi-plan-funding-confirm-preview');
+      expect(confirmPreview).toHaveAttribute('aria-hidden', 'true');
+      expect(confirmPreview).toHaveTextContent('Add this plan to the multi-plan pool?');
+      expect(confirmPreview).toHaveTextContent(/If your Lakshy Team BNR balance/);
+      const enable = document.getElementById(MULTI_PLAN_FUNDING_SETTINGS_TARGETS.CONFIRM_ENABLE);
+      expect(confirmPreview).toContainElement(enable);
+      expect(enable).toHaveAttribute('tabindex', '-1');
+      // Not the real modal, so it can't trap focus away from the tour or save the plan.
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.getByRole('switch', { name: /Add this plan to the shared pool/ })).not.toBeChecked();
+    });
+
+    // Paragon's Checkpoint looks up the previous step's target one render after the step changes, with no null
+    // guard, so a target that unmounts as the tour steps off it throws on getBoundingClientRect. Every
+    // plan-page step must therefore keep all three plan-page targets in the DOM.
+    it.each([
+      [MULTI_PLAN_FUNDING_TOUR_PREVIEW.SWITCH],
+      [MULTI_PLAN_FUNDING_TOUR_PREVIEW.CONFIRM],
+      [MULTI_PLAN_FUNDING_TOUR_PREVIEW.ENABLED],
+    ])('keeps every plan-page tour target mounted during the %s step', async (step) => {
+      renderPage(preview(step));
+
+      await screen.findByRole('switch', { name: /Add this plan to the shared pool/ });
+      [
+        MULTI_PLAN_FUNDING_SETTINGS_TARGETS.FUNDING_SWITCH,
+        MULTI_PLAN_FUNDING_SETTINGS_TARGETS.CONFIRM_ENABLE,
+        MULTI_PLAN_FUNDING_SETTINGS_TARGETS.HOW_IT_WORKS,
+      ].forEach(target => expect(document.getElementById(target)).toBeInTheDocument());
+    });
+
+    it('shows the plan as in the pool, with "How it works", without saving', async () => {
+      renderPage(preview(MULTI_PLAN_FUNDING_TOUR_PREVIEW.ENABLED));
+
+      expect(await screen.findByRole('switch', { name: /Add this plan to the shared pool/ })).toBeChecked();
+      const howItWorks = document.getElementById(MULTI_PLAN_FUNDING_SETTINGS_TARGETS.HOW_IT_WORKS);
+      expect(howItWorks).toHaveTextContent('How it works');
+      expect(screen.getByRole('button', { name: 'Save Changes' })).toBeDisabled();
+      // Mounted but hidden: Paragon looks up the previous step's target one render after the step changes.
+      expect(screen.getByTestId('multi-plan-funding-confirm-preview')).toHaveClass('d-none');
+      expect(EnterpriseAccessApiService.updateSubsidyAccessPolicyMultiPlanFunding).not.toHaveBeenCalled();
+    });
+
+    // The tour saves nothing, and on the last step `checked` is forced on, so a live switch would be a
+    // control that cannot answer: the admin clicks it and nothing moves.
+    it.each([
+      [MULTI_PLAN_FUNDING_TOUR_PREVIEW.SWITCH],
+      [MULTI_PLAN_FUNDING_TOUR_PREVIEW.CONFIRM],
+      [MULTI_PLAN_FUNDING_TOUR_PREVIEW.ENABLED],
+    ])('hands the switch to the tour during the %s step, leaving Save off', async (step) => {
+      renderPage(preview(step));
+
+      expect(await screen.findByRole('switch', { name: /Add this plan to the shared pool/ })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Save Changes' })).toBeDisabled();
+    });
+
+    it('ignores a preview meant for another plan', async () => {
+      renderPage(preview(MULTI_PLAN_FUNDING_TOUR_PREVIEW.ENABLED, 'another-plan-uuid'));
+
+      expect(await screen.findByRole('switch', { name: /Add this plan to the shared pool/ })).not.toBeChecked();
+      expect(document.getElementById(MULTI_PLAN_FUNDING_SETTINGS_TARGETS.HOW_IT_WORKS)).toBeNull();
+    });
+
+    it('marks the "How it works" alert as the tour target for a plan already in the pool', async () => {
+      EnterpriseAccessApiService.retrieveSubsidyAccessPolicy.mockResolvedValue({
+        data: makePolicy({ is_multi_plan_eligible: true }),
+      });
+      renderPage();
+
+      await screen.findByRole('switch', { name: /Add this plan to the shared pool/ });
+      expect(document.getElementById(MULTI_PLAN_FUNDING_SETTINGS_TARGETS.HOW_IT_WORKS))
+        .toHaveTextContent('How it works');
+    });
   });
 });

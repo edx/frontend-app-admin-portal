@@ -20,7 +20,10 @@ import {
   transformMultiPlanFundingPlan,
   useUpdateMultiPlanFunding,
 } from './data/hooks';
+import { MULTI_PLAN_FUNDING_TOUR_PREVIEW, useMultiPlanFundingTourPreview } from './data/tourPreview';
 import MultiPlanFundingHelpLink from '../../learner-credit-management/MultiPlanFundingHelpLink';
+import MultiPlanFundingConfirmPreview from './MultiPlanFundingConfirmPreview';
+import { MULTI_PLAN_FUNDING_SETTINGS_TARGETS } from '../../ProductTours/AdminOnboardingTours/constants';
 import { getMultiPlanFundingPlansPath } from './constants';
 import messages from './messages';
 
@@ -73,6 +76,13 @@ const MultiPlanFundingPlanPage = ({ enterpriseId, enterpriseSlug }) => {
   const [isConfirmOpen, openConfirm, closeConfirm] = useToggle(false);
   const [isToastShown, setIsToastShown] = useState(false);
   const [saveError, setSaveError] = useState(null);
+  const { preview: tourPreview } = useMultiPlanFundingTourPreview();
+  const tourPreviewStep = tourPreview?.planId === planId ? tourPreview.step : null;
+  const isTourPreviewEnabled = tourPreviewStep === MULTI_PLAN_FUNDING_TOUR_PREVIEW.ENABLED;
+  // Both previews stay mounted for every plan-page step and are only hidden, because Paragon's `Checkpoint`
+  // looks up the previous step's target one render after the step changes and does not guard against it having
+  // gone. Unmounting one as the tour steps off it throws on `getBoundingClientRect` of null.
+  const isTourOnThisPlan = tourPreviewStep !== null;
 
   const savedValue = !!policy?.isMultiPlanEligible;
   const [isInPool, setIsInPool] = useState(savedValue);
@@ -165,15 +175,20 @@ const MultiPlanFundingPlanPage = ({ enterpriseId, enterpriseSlug }) => {
           )}
           {canJoinPool || savedValue ? (
             <>
-              <Form.Switch
-                className="mb-3 justify-content-between w-100"
-                checked={isInPool}
-                onChange={(e) => setIsInPool(e.target.checked)}
-                disabled={isSaving}
-                isInline={false}
-              >
-                <FormattedMessage {...messages.fundingSettingsSwitchLabel} />
-              </Form.Switch>
+              <div id={MULTI_PLAN_FUNDING_SETTINGS_TARGETS.FUNDING_SWITCH}>
+                <Form.Switch
+                  className="mb-3 justify-content-between w-100"
+                  checked={isInPool || isTourPreviewEnabled}
+                  onChange={(e) => setIsInPool(e.target.checked)}
+                  // The tour drives this switch and saves nothing, so leaving it live would let the admin
+                  // click a control that cannot answer: on the last step `checked` is forced on, so the
+                  // switch would not move. Disabling also keeps `hasChanges` false, so Save stays off.
+                  disabled={isSaving || isTourOnThisPlan}
+                  isInline={false}
+                >
+                  <FormattedMessage {...messages.fundingSettingsSwitchLabel} />
+                </Form.Switch>
+              </div>
               <StatefulButton
                 variant="primary"
                 state={isSaving && !isConfirmOpen ? 'pending' : 'default'}
@@ -191,12 +206,23 @@ const MultiPlanFundingPlanPage = ({ enterpriseId, enterpriseSlug }) => {
           )}
         </Card.Section>
       </Card>
-      {savedValue && (
-        <Alert variant="info" icon={Info}>
+      {(savedValue || isTourOnThisPlan) && (
+        <Alert
+          variant="info"
+          icon={Info}
+          id={MULTI_PLAN_FUNDING_SETTINGS_TARGETS.HOW_IT_WORKS}
+          className={savedValue || isTourPreviewEnabled ? undefined : 'd-none'}
+        >
           <Alert.Heading><FormattedMessage {...messages.howItWorksHeading} /></Alert.Heading>
           <p className="mb-2"><FormattedMessage {...messages.howItWorksBody} /></p>
           <MultiPlanFundingHelpLink label={<FormattedMessage {...messages.helpCenterLink} />} />
         </Alert>
+      )}
+      {isTourOnThisPlan && (
+        <MultiPlanFundingConfirmPreview
+          planName={plan.name}
+          isHidden={tourPreviewStep !== MULTI_PLAN_FUNDING_TOUR_PREVIEW.CONFIRM}
+        />
       )}
       <ConfirmationModal
         isOpen={isConfirmOpen}
