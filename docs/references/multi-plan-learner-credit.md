@@ -25,7 +25,23 @@ Gated entirely by enterprise-access. There is no edx-enterprise (LMS) waffle fla
   selected customers.
 
 With the gate off nothing below renders: no Spent column, modal, help links, Settings tab, plan page or tour steps.
-Every new multi-plan surface must check `useIsMultiPlanFundingEnabled()`.
+Every new multi-plan surface must check `useIsMultiPlanFundingEnabled()`. There is deliberately only one hook:
+do not wrap it in a per-surface alias, because a second name for the same predicate hides which surfaces a
+gate change affects.
+
+### Rollout consequences of a single gate
+
+Before this change the opt-in surfaces needed two independent things to be true: the LMS-side frontend flag
+**and** the enterprise-access customer setting. They now need only what enterprise-access returns, so:
+
+- **Check before deploying.** Any customer who already has both `enterprise_access.multi_plan_funding` and their
+  own `enable_multi_plan_funding` turned on sees the feature the moment this ships — there is no longer a
+  frontend flag holding it back. Confirm with ECS that the intended set of customers is turned on.
+- **Enabling is now a user-visible act.** Turning the switch or the customer setting on in Django admin takes
+  effect on the admin's next page load; there is no second control to stage it behind.
+- **QA has no frontend override.** `FEATURE_MULTI_PLAN_FUNDING` and the `?feature=MULTI_PLAN_FUNDING` URL
+  parameter are gone, so the feature cannot be switched on from the browser or a build config. Testing on
+  stage requires enterprise-access Django admin access (see "Testing locally" below for the same two controls).
 
 ## Spent table: "Funded from" column (ENT-12445)
 
@@ -54,7 +70,7 @@ Code: `src/components/settings/SettingsMultiPlanFundingTab/`.
 
 - Visible only when the gate is on (global switch **and** customer setting):
   `SubsidyRequestsContext.subsidyRequestConfiguration.enableMultiPlanFunding === true`
-  (`useIsMultiPlanFundingOptInVisible`). Otherwise the tab is hidden and the plan route renders `NotFoundPage`.
+  (`useIsMultiPlanFundingEnabled`). Otherwise the tab is hidden and the plan route renders `NotFoundPage`.
 - **Plans tab** (`/settings/multi_plan_funding`): active policies from `GET /api/v1/subsidy-access-policies/`
   with a pool badge: "In Pool" (`is_multi_plan_eligible`), "Not in Pool", or "Unavailable".
   `canJoinMultiPlanPool` treats a budget as unavailable unless it is a `PerLearnerSpendCreditAccessPolicy` with
@@ -149,4 +165,4 @@ To see the UI locally, the enterprise-access customer configuration response mus
   seven flows share that indexing, so it is tracked separately rather than reworked here.
 - Design sign-off on tour copy and the deviations listed in the ENT-12457 PR (single settings tab instead of
   Figma's inner "Plans / Multi plan funding" tabs; "Not in Pool" badge; "View details" instead of Figma's
-  "2 Budgets" trigger; no "Approved by/on" in Spent Details).
+  "2 Budgets" trigger).

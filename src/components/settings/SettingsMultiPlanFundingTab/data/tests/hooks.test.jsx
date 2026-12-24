@@ -7,12 +7,10 @@ import {
   canJoinMultiPlanPool,
   isMultiPlanFundingDisabledError,
   transformMultiPlanFundingPlan,
-  useIsMultiPlanFundingOptInVisible,
   useMultiPlanFundingPlans,
   useUpdateMultiPlanFunding,
 } from '../hooks';
 import EnterpriseAccessApiService from '../../../../../data/services/EnterpriseAccessApiService';
-import { SubsidyRequestsContext } from '../../../../subsidy-requests';
 import { queryClient } from '../../../../test/testUtils';
 
 jest.mock('../../../../../data/services/EnterpriseAccessApiService');
@@ -21,15 +19,11 @@ const enterpriseId = 'test-enterprise-uuid';
 const future = dayjs().add(1, 'year').toISOString();
 const past = dayjs().subtract(1, 'year').toISOString();
 
-const makeWrapper = ({ enableMultiPlanFunding = true } = {}) => {
+const makeWrapper = () => {
   const client = queryClient();
   // eslint-disable-next-line react/prop-types
   const Wrapper = ({ children }) => (
-    <QueryClientProvider client={client}>
-      <SubsidyRequestsContext.Provider value={{ subsidyRequestConfiguration: { enableMultiPlanFunding } }}>
-        {children}
-      </SubsidyRequestsContext.Provider>
-    </QueryClientProvider>
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
   return Wrapper;
 };
@@ -80,19 +74,6 @@ describe('multi-plan funding data helpers', () => {
     [undefined, false],
   ])('isMultiPlanFundingDisabledError(%p) is %s', (error, expected) => {
     expect(isMultiPlanFundingDisabledError(error)).toBe(expected);
-  });
-});
-
-describe('useIsMultiPlanFundingOptInVisible', () => {
-  it.each([
-    [true, true],
-    [false, false],
-  ])('enableMultiPlanFunding=%s -> %s', (enableMultiPlanFunding, expected) => {
-    const { result } = renderHook(
-      () => useIsMultiPlanFundingOptInVisible(),
-      { wrapper: makeWrapper({ enableMultiPlanFunding }) },
-    );
-    expect(result.current).toBe(expected);
   });
 });
 

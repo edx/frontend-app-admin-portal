@@ -30,7 +30,7 @@ import SettingsLMSTab from './SettingsLMSTab';
 import SettingsSSOTab from './SettingsSSOTab';
 import SettingsApiCredentialsTab from './SettingsApiCredentialsTab';
 import SettingsMultiPlanFundingTab from './SettingsMultiPlanFundingTab';
-import { useIsMultiPlanFundingOptInVisible } from './SettingsMultiPlanFundingTab/data/hooks';
+import { useIsMultiPlanFundingEnabled } from '../learner-credit-management/data';
 import { MULTI_PLAN_FUNDING_TAB_TOUR_TARGET } from './SettingsMultiPlanFundingTab/constants';
 import multiPlanFundingMessages from './SettingsMultiPlanFundingTab/messages';
 import { features } from '../../config';
@@ -85,7 +85,7 @@ const SettingsTabs = ({
   } = features;
 
   const rawTab = useCurrentSettingsTab();
-  const isMultiPlanFundingTabShown = useIsMultiPlanFundingOptInVisible();
+  const isMultiPlanFundingTabShown = useIsMultiPlanFundingEnabled();
 
   const navigate = useNavigate();
 
