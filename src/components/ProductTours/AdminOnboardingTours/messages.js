@@ -419,7 +419,7 @@ const messages = defineMessages({
     description: 'Title for the multi-plan funding settings tour',
   },
   multiPlanFundingStepOneBody: {
-    id: 'adminPortal.productTours.adminOnboarding.multiPlanFunding.body.1',
+    id: 'adminPortal.productTours.adminOnboarding.multiPlanFunding.tour.body.1',
     defaultMessage: 'When a learner\'s assigned plan runs low mid-enrollment, edX can now automatically draw the rest '
       + 'from another eligible plan — no manual transfer needed. Turn it on per plan from this tab.',
     description: 'Description for the multi-plan funding settings tour step one — the Multi-plan funding settings tab',
@@ -430,7 +430,7 @@ const messages = defineMessages({
     description: 'Title for the multi-plan funding settings tour step two — the funding settings switch',
   },
   multiPlanFundingStepTwoBody: {
-    id: 'adminPortal.productTours.adminOnboarding.multiPlanFunding.body.2',
+    id: 'adminPortal.productTours.adminOnboarding.multiPlanFunding.tour.body.2',
     defaultMessage: 'Flip this on to let this plan\'s balance be used automatically once a learner\'s primary plan '
       + 'runs out. edX always drains the plan nearest to expiration first.',
     description: 'Description for the multi-plan funding settings tour step two — the funding settings switch',
@@ -441,7 +441,7 @@ const messages = defineMessages({
     description: 'Title for the multi-plan funding settings tour step three — the confirmation dialog',
   },
   multiPlanFundingStepThreeBody: {
-    id: 'adminPortal.productTours.adminOnboarding.multiPlanFunding.body.3',
+    id: 'adminPortal.productTours.adminOnboarding.multiPlanFunding.tour.body.3',
     defaultMessage: 'We\'ll always ask you to confirm once more before adding a plan to the pool — the draw order '
       + 'can\'t be changed later, so take a look at how it works first.',
     description: 'Description for the multi-plan funding settings tour step three — the confirmation dialog',
@@ -452,10 +452,12 @@ const messages = defineMessages({
     description: 'Title for the multi-plan funding settings tour step four — completion',
   },
   multiPlanFundingStepFourBody: {
-    id: 'adminPortal.productTours.adminOnboarding.multiPlanFunding.body.4',
-    defaultMessage: 'This plan now participates in multi-plan draw-down. Come back to this tab anytime to see which '
-      + 'plans are pooled, or turn it off the same way.',
-    description: 'Description for the multi-plan funding settings tour step four — completion',
+    id: 'adminPortal.productTours.adminOnboarding.multiPlanFunding.tour.body.4',
+    defaultMessage: 'Once you confirm, the plan joins the pool and its balance backs other plans '
+      + 'automatically. Come back to this tab anytime to see which plans are pooled, or turn it off the '
+      + 'same way.',
+    description: 'Description for the multi-plan funding settings tour step four — what happens once the '
+      + 'admin confirms. The tour only previews the change, so this must not claim the plan is already pooled',
   },
   multiPlanFundingKeepGoing: {
     id: 'adminPortal.productTours.adminOnboarding.multiPlanFunding.keepGoing',

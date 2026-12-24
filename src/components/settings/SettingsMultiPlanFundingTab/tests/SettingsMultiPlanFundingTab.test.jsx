@@ -416,6 +416,8 @@ describe('<MultiPlanFundingPlanPage />', () => {
       const switchControl = await screen.findByRole('switch', { name: /Add this plan to the shared pool/ });
       expect(document.getElementById(MULTI_PLAN_FUNDING_SETTINGS_TARGETS.FUNDING_SWITCH))
         .toContainElement(switchControl);
+      // Only the tour disables it; off-tour the page is fully usable.
+      expect(switchControl).toBeEnabled();
       expect(screen.queryByTestId('multi-plan-funding-confirm-preview')).not.toBeInTheDocument();
       expect(document.getElementById(MULTI_PLAN_FUNDING_SETTINGS_TARGETS.HOW_IT_WORKS)).toBeNull();
     });
@@ -463,6 +465,19 @@ describe('<MultiPlanFundingPlanPage />', () => {
       // Mounted but hidden: Paragon looks up the previous step's target one render after the step changes.
       expect(screen.getByTestId('multi-plan-funding-confirm-preview')).toHaveClass('d-none');
       expect(EnterpriseAccessApiService.updateSubsidyAccessPolicyMultiPlanFunding).not.toHaveBeenCalled();
+    });
+
+    // The tour saves nothing, and on the last step `checked` is forced on, so a live switch would be a
+    // control that cannot answer: the admin clicks it and nothing moves.
+    it.each([
+      [MULTI_PLAN_FUNDING_TOUR_PREVIEW.SWITCH],
+      [MULTI_PLAN_FUNDING_TOUR_PREVIEW.CONFIRM],
+      [MULTI_PLAN_FUNDING_TOUR_PREVIEW.ENABLED],
+    ])('hands the switch to the tour during the %s step, leaving Save off', async (step) => {
+      renderPage(preview(step));
+
+      expect(await screen.findByRole('switch', { name: /Add this plan to the shared pool/ })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Save Changes' })).toBeDisabled();
     });
 
     it('ignores a preview meant for another plan', async () => {

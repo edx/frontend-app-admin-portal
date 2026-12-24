@@ -233,4 +233,18 @@ describe('useMultiPlanFundingSettingsFlow', () => {
     expect(useMultiPlanFundingPlans).toHaveBeenCalledWith(ENTERPRISE_ID, { enabled: false });
     expect(useSubsidyAccessPolicy).toHaveBeenLastCalledWith(undefined);
   });
+
+  // Leaving the plan page by browser Back or Forward never runs `ProductTours`' close handler, so without
+  // this the plan page would be left rendering a floating confirmation card with no tour behind it.
+  it('clears the preview whenever the tour is not on a plan page', () => {
+    renderFlow({ currentStep: 2, pathname: PLANS_PAGE });
+
+    expect(mockSetPreview).toHaveBeenCalledWith(null);
+  });
+
+  it('leaves the preview alone while the tour is on the plan page', () => {
+    renderFlow({ currentStep: 2, pathname: PLAN_PAGE('plan-1') });
+
+    expect(mockSetPreview).not.toHaveBeenCalled();
+  });
 });

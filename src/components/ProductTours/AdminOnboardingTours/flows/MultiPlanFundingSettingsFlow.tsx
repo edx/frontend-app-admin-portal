@@ -67,6 +67,15 @@ const useMultiPlanFundingSettingsFlow = ({
     }
   }, [activeStep, currentStep, isFlowSelected, setCurrentStep]);
 
+  // The preview belongs to the plan page, so it is cleared as soon as the tour is anywhere else. Leaving by
+  // browser Back or Forward never runs `ProductTours`' close handler, which would otherwise strand the plan
+  // page rendering a floating confirmation card with no tour behind it.
+  useEffect(() => {
+    if (!isOnPlanPage) {
+      setPreview(null);
+    }
+  }, [isOnPlanPage, setPreview]);
+
   // Tour a plan the admin could add to the pool, so the plan page renders the switch the tour points at.
   const { data: plans, isLoading: arePlansLoading } = useMultiPlanFundingPlans(
     enterpriseId,

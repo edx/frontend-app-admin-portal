@@ -180,7 +180,10 @@ const MultiPlanFundingPlanPage = ({ enterpriseId, enterpriseSlug }) => {
                   className="mb-3 justify-content-between w-100"
                   checked={isInPool || isTourPreviewEnabled}
                   onChange={(e) => setIsInPool(e.target.checked)}
-                  disabled={isSaving}
+                  // The tour drives this switch and saves nothing, so leaving it live would let the admin
+                  // click a control that cannot answer: on the last step `checked` is forced on, so the
+                  // switch would not move. Disabling also keeps `hasChanges` false, so Save stays off.
+                  disabled={isSaving || isTourOnThisPlan}
                   isInline={false}
                 >
                   <FormattedMessage {...messages.fundingSettingsSwitchLabel} />

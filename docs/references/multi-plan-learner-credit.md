@@ -122,10 +122,21 @@ changes page.
 | 3 | Plan page | `#multi-plan-funding-confirm-enable` | The confirmation dialog's Enable button (preview) |
 | 4 | Plan page | `#multi-plan-funding-how-it-works` | The "How it works" alert (preview), and ends the flow |
 
+Step 4's copy describes what happens **once the admin confirms**, not what has already happened: the tour only
+previews the change, so claiming the plan is already pooled would send the admin away believing they had
+enabled something they had not.
+
 - **The tour never saves.** Steps 3 and 4 are previews: the flow sets `MultiPlanFundingTourPreviewContext`
   (`settings/SettingsMultiPlanFundingTab/data/tourPreview.tsx`, provided by `EnterpriseAppContextProvider`) and the
-  plan page renders the switch on, the "How it works" alert, or `MultiPlanFundingConfirmPreview`. `ProductTours`
-  clears the preview whenever the tour closes (Done, the close button or Escape).
+  plan page renders the switch on, the "How it works" alert, or `MultiPlanFundingConfirmPreview`. Because nothing
+  is saved, the plan page also **disables the switch for every plan-page step**: on step 4 `checked` is forced on,
+  so a live switch would be a control that cannot answer — the admin clicks and nothing moves. Disabling it also
+  keeps `hasChanges` false, which leaves Save off and the real `ConfirmationModal` unreachable mid-tour.
+- **The preview is cleared on two paths, not one.** `ProductTours` clears it whenever the tour closes (Done, the
+  close button or Escape), and the flow clears it whenever the tour is not on a plan page. The second path
+  matters because leaving by browser Back or Forward never runs the close handler: without it the plan page
+  would still hold a preview and, on the admin's return, render a floating confirmation card with no tour
+  behind it.
 - **Plan-page targets are hidden, never unmounted.** Paragon's `Checkpoint` looks up the *previous* step's target
   one render after the step changes and calls `getBoundingClientRect()` on it with no null guard, so a target that
   unmounts as the tour steps off it throws `Cannot read properties of null`. Step 2 therefore sets a `SWITCH`
