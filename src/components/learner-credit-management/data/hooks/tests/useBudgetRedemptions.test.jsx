@@ -155,7 +155,7 @@ describe('useBudgetRedemptions', () => {
     expect(result.current.fetchBudgetRedemptions).toEqual(expect.any(Function));
   });
 
-  it('sends includeSplitFunding when multi-plan funding flag is on', async () => {
+  it('sends includeSplitFunding and includeApprovalDetails when multi-plan funding flag is on', async () => {
     useIsMultiPlanFundingEnabled.mockReturnValue(true);
     SubsidyApiService.fetchCustomerTransactions.mockResolvedValueOnce({ data: mockSubsidyTransactionResponse });
     useSubsidyAccessPolicy.mockReturnValue({ data: { subsidyUuid } });
@@ -177,11 +177,11 @@ describe('useBudgetRedemptions', () => {
 
     await waitFor(() => expect(SubsidyApiService.fetchCustomerTransactions).toHaveBeenCalledWith(
       subsidyUuid,
-      expect.objectContaining({ includeSplitFunding: true }),
+      expect.objectContaining({ includeSplitFunding: true, includeApprovalDetails: true }),
     ));
   });
 
-  it('omits includeSplitFunding when multi-plan funding flag is off', async () => {
+  it('omits includeSplitFunding and includeApprovalDetails when multi-plan funding flag is off', async () => {
     useIsMultiPlanFundingEnabled.mockReturnValue(false);
     SubsidyApiService.fetchCustomerTransactions.mockResolvedValueOnce({ data: mockSubsidyTransactionResponse });
     useSubsidyAccessPolicy.mockReturnValue({ data: { subsidyUuid } });
@@ -204,5 +204,6 @@ describe('useBudgetRedemptions', () => {
     await waitFor(() => expect(SubsidyApiService.fetchCustomerTransactions).toHaveBeenCalled());
     const calledOptions = SubsidyApiService.fetchCustomerTransactions.mock.calls[0][1];
     expect(calledOptions).not.toHaveProperty('includeSplitFunding');
+    expect(calledOptions).not.toHaveProperty('includeApprovalDetails');
   });
 });

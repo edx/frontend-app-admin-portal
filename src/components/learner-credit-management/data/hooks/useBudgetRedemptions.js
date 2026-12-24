@@ -91,7 +91,9 @@ const useBudgetRedemptions = (
         let transformedTableResults;
         if (shouldFetchSubsidyTransactions) {
           const transactionOptions = isMultiPlanFundingEnabled
-            ? { ...options, includeSplitFunding: true }
+            ? {
+              ...options, includeSplitFunding: true, includeApprovalDetails: true,
+            }
             : options;
           const response = await SubsidyApiService.fetchCustomerTransactions(
             subsidyAccessPolicy?.subsidyUuid,

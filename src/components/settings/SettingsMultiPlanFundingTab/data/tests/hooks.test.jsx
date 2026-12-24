@@ -1,8 +1,5 @@
 import React from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { Provider } from 'react-redux';
-import configureMockStore from 'redux-mock-store';
-import thunk from 'redux-thunk';
 import { QueryClientProvider } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 
@@ -10,40 +7,23 @@ import {
   canJoinMultiPlanPool,
   isMultiPlanFundingDisabledError,
   transformMultiPlanFundingPlan,
-  useIsMultiPlanFundingOptInVisible,
   useMultiPlanFundingPlans,
   useUpdateMultiPlanFunding,
 } from '../hooks';
 import EnterpriseAccessApiService from '../../../../../data/services/EnterpriseAccessApiService';
-import { SubsidyRequestsContext } from '../../../../subsidy-requests';
 import { queryClient } from '../../../../test/testUtils';
 
 jest.mock('../../../../../data/services/EnterpriseAccessApiService');
 
-const mockStore = configureMockStore([thunk]);
 const enterpriseId = 'test-enterprise-uuid';
 const future = dayjs().add(1, 'year').toISOString();
 const past = dayjs().subtract(1, 'year').toISOString();
 
-const makeWrapper = ({ isMultiPlanFundingEnabled = true, isCustomerSwitchOn = true } = {}) => {
-  const store = mockStore({
-    portalConfiguration: {
-      enterpriseId,
-      enterpriseFeatures: { enterpriseMultiPlanFundingEnabled: isMultiPlanFundingEnabled },
-    },
-  });
+const makeWrapper = () => {
   const client = queryClient();
   // eslint-disable-next-line react/prop-types
   const Wrapper = ({ children }) => (
-    <QueryClientProvider client={client}>
-      <Provider store={store}>
-        <SubsidyRequestsContext.Provider
-          value={{ subsidyRequestConfiguration: { enableMultiPlanFunding: isCustomerSwitchOn } }}
-        >
-          {children}
-        </SubsidyRequestsContext.Provider>
-      </Provider>
-    </QueryClientProvider>
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
   return Wrapper;
 };
@@ -94,21 +74,6 @@ describe('multi-plan funding data helpers', () => {
     [undefined, false],
   ])('isMultiPlanFundingDisabledError(%p) is %s', (error, expected) => {
     expect(isMultiPlanFundingDisabledError(error)).toBe(expected);
-  });
-});
-
-describe('useIsMultiPlanFundingOptInVisible', () => {
-  it.each([
-    [true, true, true],
-    [true, false, false],
-    [false, true, false],
-    [false, false, false],
-  ])('flag=%s, customer switch=%s -> %s', (isMultiPlanFundingEnabled, isCustomerSwitchOn, expected) => {
-    const { result } = renderHook(
-      () => useIsMultiPlanFundingOptInVisible(),
-      { wrapper: makeWrapper({ isMultiPlanFundingEnabled, isCustomerSwitchOn }) },
-    );
-    expect(result.current).toBe(expected);
   });
 });
 

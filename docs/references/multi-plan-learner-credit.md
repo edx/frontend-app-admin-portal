@@ -11,22 +11,37 @@ can't cover it alone. Backend gates (KD-9): the global WaffleSwitch `enterprise_
 per-customer `enable_multi_plan_funding` on the enterprise-access customer configuration (set by ECS), and the
 per-budget `is_multi_plan_eligible` (the opt-in).
 
-## Feature flag
+## Feature gate
 
-Backend-controlled, following the Invite Admins precedent (`enterprise_invite_admins_enabled`, ENT-11267 / ENT-11231):
+Gated entirely by enterprise-access. There is no edx-enterprise (LMS) waffle flag, frontend env var or URL override.
 
-- edx-enterprise exposes `enterprise_features.enterprise_multi_plan_funding_enabled` on the enterprise customer
-  response (default off).
-- `LmsApiService.fetchEnterpriseBySlug` **camelCases** `enterprise_features`, so Redux holds
-  `state.portalConfiguration.enterpriseFeatures.enterpriseMultiPlanFundingEnabled`. Read it through
-  `useIsMultiPlanFundingEnabled()` (`learner-credit-management/data/hooks`), never by the snake_case key.
-  (The Invite Admins code read `enterprise_invite_admins_enabled` in snake_case, which is always `undefined` in
-  Redux; don't copy that.)
-- The key lives in one constant, `MULTI_PLAN_FUNDING_FEATURE_FLAG` (`learner-credit-management/data/constants.js`).
-- Missing or not exactly `true` means off. There is no frontend env var or URL override.
+- The enterprise-access customer configuration endpoint (`SubsidyRequestCustomerConfigurationSerializer`) returns
+  `enable_multi_plan_funding`, computed as the global `enterprise_access.multi_plan_funding` WaffleSwitch **and** the
+  customer's own `enable_multi_plan_funding` setting (set by ECS in Django admin). Both default off.
+- The portal already loads that configuration into `SubsidyRequestsContext` (camelCased), so read it through
+  `useIsMultiPlanFundingEnabled()` (`learner-credit-management/data/hooks`), which returns
+  `subsidyRequestConfiguration.enableMultiPlanFunding === true`. Missing or not exactly `true` means off.
+- Turning the switch off hides the feature for every customer at once; the per-customer field rolls it out to
+  selected customers.
 
-With the flag off nothing below renders: no Spent column, modal, help links, Settings tab, plan page or tour steps.
-Every new multi-plan surface must check it.
+With the gate off nothing below renders: no Spent column, modal, help links, Settings tab, plan page or tour steps.
+Every new multi-plan surface must check `useIsMultiPlanFundingEnabled()`. There is deliberately only one hook:
+do not wrap it in a per-surface alias, because a second name for the same predicate hides which surfaces a
+gate change affects.
+
+### Rollout consequences of a single gate
+
+Before this change the opt-in surfaces needed two independent things to be true: the LMS-side frontend flag
+**and** the enterprise-access customer setting. They now need only what enterprise-access returns, so:
+
+- **Check before deploying.** Any customer who already has both `enterprise_access.multi_plan_funding` and their
+  own `enable_multi_plan_funding` turned on sees the feature the moment this ships — there is no longer a
+  frontend flag holding it back. Confirm with ECS that the intended set of customers is turned on.
+- **Enabling is now a user-visible act.** Turning the switch or the customer setting on in Django admin takes
+  effect on the admin's next page load; there is no second control to stage it behind.
+- **QA has no frontend override.** `FEATURE_MULTI_PLAN_FUNDING` and the `?feature=MULTI_PLAN_FUNDING` URL
+  parameter are gone, so the feature cannot be switched on from the browser or a build config. Testing on
+  stage requires enterprise-access Django admin access (see "Testing locally" below for the same two controls).
 
 ## Spent table: "Funded from" column (ENT-12445)
 
@@ -39,7 +54,7 @@ Every new multi-plan surface must check it.
   `transformUtilizationTableSubsidyTransactionResults` (`data/utils.js`) passes it through as `splitFunding`.
 - `getSplitFundingBreakdown(splitFunding, budgetNamesById)` orders legs by `legOrder`, converts cents to dollars and
   resolves budget names. It returns `null` unless there are at least two legs.
-- `LearnerCreditAllocationTable` adds the column only when the flag is on **and** the budget is a subsidy access
+- `LearnerCreditAllocationTable` adds the column only when the gate is on **and** the budget is a subsidy access
   policy (UUID route param).
 - `SpendTableFundedFromContents`: split rows show "View details", which opens `SplitFundingDetailsModal`
   ("Spent Details": funded-on date, per-budget amounts, total, help link). Single-budget rows show the current
@@ -53,9 +68,9 @@ Every new multi-plan surface must check it.
 
 Code: `src/components/settings/SettingsMultiPlanFundingTab/`.
 
-- Visible only when the flag is on **and** the customer switch is on:
+- Visible only when the gate is on (global switch **and** customer setting):
   `SubsidyRequestsContext.subsidyRequestConfiguration.enableMultiPlanFunding === true`
-  (`useIsMultiPlanFundingOptInVisible`). Otherwise the tab is hidden and the plan route renders `NotFoundPage`.
+  (`useIsMultiPlanFundingEnabled`). Otherwise the tab is hidden and the plan route renders `NotFoundPage`.
 - **Plans tab** (`/settings/multi_plan_funding`): active policies from `GET /api/v1/subsidy-access-policies/`
   with a pool badge: "In Pool" (`is_multi_plan_eligible`), "Not in Pool", or "Unavailable".
   `canJoinMultiPlanPool` treats a budget as unavailable unless it is a `PerLearnerSpendCreditAccessPolicy` with
@@ -90,7 +105,7 @@ flow.
   enroll budgets, the only budgets that can be split-funded) also explain split funding.
 - `SetUpPreferencesFlow`: no new step. The existing "Set up preferences" step swaps in copy that also mentions
   Multi-plan funding (`viewSetUpPreferencesWithMultiPlanFunding`) when `useIsMultiPlanFundingOptInVisible()` is true
-  (flag + customer switch). That step points at the Settings **sidebar link**, so it is usually built from another
+  (the enterprise-access gate). That step points at the Settings **sidebar link**, so it is usually built from another
   page, before the tab is mounted — the decision is made from the gates, not from a DOM lookup.
 
 ### `MultiPlanFundingSettingsFlow` (its own four-step flow)
@@ -117,17 +132,14 @@ targets aren't in the DOM, so an empty table drops that step; see "Known gaps" b
 
 ## Testing locally
 
-The flag comes from edx-enterprise, so to see the UI locally either:
+To see the UI locally, the enterprise-access customer configuration response must return
+`enable_multi_plan_funding: true`. In your devstack enterprise-access Django admin:
 
-- have your devstack edx-enterprise return `enterprise_multi_plan_funding_enabled: true` in `enterprise_features`, or
-- set `portalConfiguration.enterpriseFeatures.enterpriseMultiPlanFundingEnabled = true` with Redux DevTools.
-
-The opt-in UI also needs `enable_multi_plan_funding: true` in the enterprise-access customer configuration response.
+- turn on the `enterprise_access.multi_plan_funding` waffle switch, and
+- set `enable_multi_plan_funding` on the customer's `SubsidyRequestCustomerConfiguration`.
 
 ## Companion PRs
 
-- [edx-enterprise#2750](https://github.com/edx/edx-enterprise/pull/2750) — adds
-  `enterprise_multi_plan_funding_enabled` to `enterprise_features`.
 - [enterprise-access#424](https://github.com/edx/enterprise-access/pull/424) — adds the
   `enterprise_access.multi_plan_funding` WaffleSwitch, `enable_multi_plan_funding` on the customer configuration,
   and the `is_multi_plan_enabled` gate helper.
@@ -140,7 +152,8 @@ The opt-in UI also needs `enable_multi_plan_funding: true` in the enterprise-acc
   `PATCH .../multi-plan-funding/` endpoint (ENT-12444).
 - Settings → Multi-plan funding tab depends on the above endpoints; it may need to move to a follow-up PR or
   sit behind its own flag until they land. **Nothing in the frontend enforces this.** The tab shows as soon as the
-  frontend flag and the customer’s `enable_multi_plan_funding` switch (enterprise-access#424) are both on —
+  `enterprise_access.multi_plan_funding` switch and the customer’s `enable_multi_plan_funding` (enterprise-access#424)
+  are both on —
   that switch does not depend on ENT-12435/ENT-12444. Turning a customer on before they ship means every plan shows
   "Not in Pool" (field missing) and Save fails with the generic error (endpoint missing). Do not turn a customer on
   until both land.
@@ -152,4 +165,4 @@ The opt-in UI also needs `enable_multi_plan_funding: true` in the enterprise-acc
   seven flows share that indexing, so it is tracked separately rather than reworked here.
 - Design sign-off on tour copy and the deviations listed in the ENT-12457 PR (single settings tab instead of
   Figma's inner "Plans / Multi plan funding" tabs; "Not in Pool" badge; "View details" instead of Figma's
-  "2 Budgets" trigger; no "Approved by/on" in Spent Details).
+  "2 Budgets" trigger).
