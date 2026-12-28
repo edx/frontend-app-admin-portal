@@ -11,14 +11,13 @@ import { FormattedMessage, useIntl } from '@edx/frontend-platform/i18n';
 import NotFoundPage from '../../NotFoundPage';
 import ConfirmationModal, { CONFIRM_BUTTON_STATES } from '../../ConfirmationModal';
 import {
-  formatDate, useBudgetDetailHeaderData, useSubsidyAccessPolicy,
+  formatDate, useBudgetDetailHeaderData, useIsMultiPlanFundingEnabled, useSubsidyAccessPolicy,
 } from '../../learner-credit-management/data';
 import BudgetDetail from '../../learner-credit-management/BudgetDetail';
 import {
   canJoinMultiPlanPool,
   isMultiPlanFundingDisabledError,
   transformMultiPlanFundingPlan,
-  useIsMultiPlanFundingOptInVisible,
   useUpdateMultiPlanFunding,
 } from './data/hooks';
 import MultiPlanFundingHelpLink from '../../learner-credit-management/MultiPlanFundingHelpLink';
@@ -68,8 +67,8 @@ PlanDetailsCard.propTypes = {
 const MultiPlanFundingPlanPage = ({ enterpriseId, enterpriseSlug }) => {
   const intl = useIntl();
   const { planId } = useParams();
-  const isOptInVisible = useIsMultiPlanFundingOptInVisible();
-  const { data: policy, isLoading, isError } = useSubsidyAccessPolicy(isOptInVisible ? planId : undefined);
+  const isMultiPlanFundingEnabled = useIsMultiPlanFundingEnabled();
+  const { data: policy, isLoading, isError } = useSubsidyAccessPolicy(isMultiPlanFundingEnabled ? planId : undefined);
   const updateMultiPlanFunding = useUpdateMultiPlanFunding(enterpriseId);
   const [isConfirmOpen, openConfirm, closeConfirm] = useToggle(false);
   const [isToastShown, setIsToastShown] = useState(false);
@@ -85,7 +84,7 @@ const MultiPlanFundingPlanPage = ({ enterpriseId, enterpriseSlug }) => {
     closeConfirm();
   }, [savedValue, planId, closeConfirm]);
 
-  if (!isOptInVisible) {
+  if (!isMultiPlanFundingEnabled) {
     return <NotFoundPage />;
   }
 

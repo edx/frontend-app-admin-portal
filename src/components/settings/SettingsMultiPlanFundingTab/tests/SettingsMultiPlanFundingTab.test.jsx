@@ -59,23 +59,19 @@ const assignmentPolicy = makePolicy({
 const renderWithProviders = (ui, {
   initialEntries = ['/'],
   path = '/',
-  isMultiPlanFundingEnabled = true,
-  isCustomerSwitchOn = true,
+  enableMultiPlanFunding = true,
 } = {}) => {
   const store = mockStore({
     portalConfiguration: {
       enterpriseId,
       enterpriseSlug,
-      enterpriseFeatures: { enterpriseMultiPlanFundingEnabled: isMultiPlanFundingEnabled },
     },
   });
   return render(
     <IntlProvider locale="en">
       <QueryClientProvider client={queryClient()}>
         <Provider store={store}>
-          <SubsidyRequestsContext.Provider
-            value={{ subsidyRequestConfiguration: { enableMultiPlanFunding: isCustomerSwitchOn } }}
-          >
+          <SubsidyRequestsContext.Provider value={{ subsidyRequestConfiguration: { enableMultiPlanFunding } }}>
             <MemoryRouter initialEntries={initialEntries}>
               <Routes>
                 <Route path={path} element={ui} />
@@ -178,11 +174,8 @@ describe('<MultiPlanFundingPlanPage />', () => {
     configuration.ENTERPRISE_SUPPORT_MULTI_PLAN_FUNDING_URL = HELP_CENTER_URL;
   });
 
-  it.each([
-    { isMultiPlanFundingEnabled: false, isCustomerSwitchOn: true },
-    { isMultiPlanFundingEnabled: true, isCustomerSwitchOn: false },
-  ])('renders the not found page and makes no request unless enabled (%p)', (options) => {
-    renderPage(options);
+  it('renders the not found page and makes no request unless enabled', () => {
+    renderPage({ enableMultiPlanFunding: false });
     expect(screen.queryByText('Funding Settings')).not.toBeInTheDocument();
     expect(EnterpriseAccessApiService.retrieveSubsidyAccessPolicy).not.toHaveBeenCalled();
   });

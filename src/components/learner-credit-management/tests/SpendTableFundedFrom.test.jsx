@@ -15,6 +15,7 @@ import LearnerCreditAllocationTable from '../LearnerCreditAllocationTable';
 import EnterpriseAccessApiService from '../../../data/services/EnterpriseAccessApiService';
 import { queryClient } from '../../test/testUtils';
 import { configuration } from '../../../config';
+import { SubsidyRequestsContext } from '../../subsidy-requests';
 
 jest.mock('../../../data/services/EnterpriseAccessApiService');
 
@@ -34,13 +35,11 @@ const mockPolicyNames = (namesById) => {
   });
 };
 
-const makeStore = ({ isMultiPlanFundingEnabled = true } = {}) => mockStore({
+const makeStore = () => mockStore({
   portalConfiguration: {
     enterpriseId,
     enterpriseSlug: 'test-enterprise',
     enableLearnerPortal: true,
-    // Backend flag `enterprise_multi_plan_funding_enabled`, camelCased by LmsApiService.fetchEnterpriseBySlug.
-    enterpriseFeatures: { enterpriseMultiPlanFundingEnabled: isMultiPlanFundingEnabled },
   },
 });
 
@@ -89,25 +88,29 @@ const singleBudgetRow = {
 const renderTable = ({
   budgetId = currentPolicyId,
   results = [splitFundedRow, singleBudgetRow],
-  isMultiPlanFundingEnabled = true,
+  enableMultiPlanFunding = true,
+  // Pass explicitly to test a configuration whose field is missing rather than defaulted on.
+  subsidyRequestConfiguration = { enableMultiPlanFunding },
 } = {}) => render(
   <IntlProvider locale="en">
     <QueryClientProvider client={queryClient()}>
-      <Provider store={makeStore({ isMultiPlanFundingEnabled })}>
-        <MemoryRouter initialEntries={[`/${budgetId}`]}>
-          <Routes>
-            <Route
-              path="/:budgetId"
-              element={(
-                <LearnerCreditAllocationTable
-                  isLoading={false}
-                  tableData={{ results, itemCount: results.length, pageCount: 1 }}
-                  fetchTableData={jest.fn()}
-                />
-            )}
-            />
-          </Routes>
-        </MemoryRouter>
+      <Provider store={makeStore()}>
+        <SubsidyRequestsContext.Provider value={{ subsidyRequestConfiguration }}>
+          <MemoryRouter initialEntries={[`/${budgetId}`]}>
+            <Routes>
+              <Route
+                path="/:budgetId"
+                element={(
+                  <LearnerCreditAllocationTable
+                    isLoading={false}
+                    tableData={{ results, itemCount: results.length, pageCount: 1 }}
+                    fetchTableData={jest.fn()}
+                  />
+              )}
+              />
+            </Routes>
+          </MemoryRouter>
+        </SubsidyRequestsContext.Provider>
       </Provider>
     </QueryClientProvider>
   </IntlProvider>,
@@ -131,38 +134,15 @@ describe('Spent table "Funded from" column (multi-plan learner credit)', () => {
 
   describe('flag off', () => {
     it.each([
-      { enterpriseFeatures: { enterpriseMultiPlanFundingEnabled: false } },
-      { enterpriseFeatures: {} },
-      // The snake_case key is never in Redux (enterprise_features is camelCased on load), so it must not enable the UI.
-      { enterpriseFeatures: { enterprise_multi_plan_funding_enabled: true } },
-    ])('ignores a missing or false backend flag (%p)', ({ enterpriseFeatures }) => {
-      render(
-        <IntlProvider locale="en">
-          <QueryClientProvider client={queryClient()}>
-            <Provider store={mockStore({ portalConfiguration: { enterpriseId, enterpriseFeatures } })}>
-              <MemoryRouter initialEntries={[`/${currentPolicyId}`]}>
-                <Routes>
-                  <Route
-                    path="/:budgetId"
-                    element={(
-                      <LearnerCreditAllocationTable
-                        isLoading={false}
-                        tableData={{ results: [singleBudgetRow], itemCount: 1, pageCount: 1 }}
-                        fetchTableData={jest.fn()}
-                      />
-                  )}
-                  />
-                </Routes>
-              </MemoryRouter>
-            </Provider>
-          </QueryClientProvider>
-        </IntlProvider>,
-      );
+      { enableMultiPlanFunding: false },
+      { enableMultiPlanFunding: undefined },
+    ])('ignores a missing or false enterprise-access signal (%p)', ({ enableMultiPlanFunding }) => {
+      renderTable({ subsidyRequestConfiguration: { enableMultiPlanFunding }, results: [singleBudgetRow] });
       expect(screen.queryByText('Funded From')).not.toBeInTheDocument();
     });
 
     it('renders the Spent table exactly as before, with no multi-plan UI', () => {
-      renderTable({ isMultiPlanFundingEnabled: false });
+      renderTable({ enableMultiPlanFunding: false });
       expect(screen.getByText('Enrollment details')).toBeInTheDocument();
       expect(screen.queryByText('Funded From')).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /View details/ })).not.toBeInTheDocument();
@@ -210,7 +190,7 @@ describe('Spent table "Funded from" column (multi-plan learner credit)', () => {
       await user.click(screen.getByRole('button', { name: /View details/ }));
 
       const modal = await screen.findByRole('dialog', { name: 'Spent Details' });
-      expect(within(modal).getByText('Funded On')).toBeInTheDocument();
+      expect(within(modal).getByText('Funded on')).toBeInTheDocument();
       expect(within(modal).getByText('Sep 10, 2026')).toBeInTheDocument();
       const breakdown = within(modal).getByTestId('split-funding-breakdown');
       expect(await within(breakdown).findByText('LC Executive Education')).toBeInTheDocument();
@@ -218,10 +198,34 @@ describe('Spent table "Funded from" column (multi-plan learner credit)', () => {
       expect(await within(breakdown).findByText('BNR OCM only')).toBeInTheDocument();
       expect(within(breakdown).getByText('$700.00')).toBeInTheDocument();
       expect(within(breakdown).getByText('Total')).toBeInTheDocument();
-      expect(within(breakdown).getByText('$1,900.00')).toBeInTheDocument();
+      // The total is in the default text colour, not green.
+      expect(within(breakdown).getByText('$1,900.00')).not.toHaveClass('text-success-500');
+      // This row has no approval details, so the summary shows only "Funded on".
+      const summary = within(modal).getByTestId('split-funding-summary');
+      expect(within(summary).queryByText('Approved by')).not.toBeInTheDocument();
+      expect(within(summary).queryByText('Approved on')).not.toBeInTheDocument();
 
       await user.click(within(modal).getByRole('button', { name: 'Close' }));
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    });
+
+    it('shows "Approved by" and "Approved on" alongside "Funded on" when the data is available', async () => {
+      const user = userEvent.setup();
+      // enterprise-subsidy returns the approving admin's email for `approved_by`.
+      renderTable({
+        results: [{ ...splitFundedRow, approvedBy: 'admin@example.com', approvedOn: '2026-09-14T10:00:00Z' }],
+      });
+      await user.click(screen.getByRole('button', { name: /View details/ }));
+
+      const modal = await screen.findByRole('dialog', { name: 'Spent Details' });
+      const summary = within(modal).getByTestId('split-funding-summary');
+      expect(within(summary).getByText('Funded on')).toBeInTheDocument();
+      expect(within(summary).getByText('Sep 10, 2026')).toHaveClass('text-nowrap');
+      expect(within(summary).getByText('Approved by')).toBeInTheDocument();
+      // A long email breaks instead of running past the modal; dates stay on one line.
+      expect(within(summary).getByText('admin@example.com')).toHaveClass('text-break');
+      expect(within(summary).getByText('Approved on')).toBeInTheDocument();
+      expect(within(summary).getByText('Sep 14, 2026')).toHaveClass('text-nowrap');
     });
 
     it('renders the help center link in the modal, opening in a new tab', async () => {

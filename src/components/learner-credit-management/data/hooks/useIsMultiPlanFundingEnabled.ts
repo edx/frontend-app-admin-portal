@@ -1,28 +1,16 @@
-import { useSelector } from 'react-redux';
+import { useContext } from 'react';
 
-import { features } from '../../../../config';
-import { MULTI_PLAN_FUNDING_FEATURE_FLAG } from '../constants';
-
-type PortalConfigurationState = {
-  portalConfiguration?: {
-    enterpriseFeatures?: Record<string, unknown>;
-  };
-};
+import { SubsidyRequestsContext } from '../../../subsidy-requests';
 
 /**
- * Returns whether multi-plan learner credit funding UI is enabled for the current enterprise customer.
- * Reads the backend-controlled `enterprise_multi_plan_funding_enabled` flag (see `MULTI_PLAN_FUNDING_FEATURE_FLAG`).
- * Defaults to false when the flag is missing, so the UI stays dark until the backend turns it on.
+ * Returns whether multi-plan learner credit funding is enabled for the current enterprise customer.
+ * Single source of truth: enterprise-access's `enable_multi_plan_funding`, true only when both the
+ * `enterprise_access.multi_plan_funding` waffle switch and this customer's own `enable_multi_plan_funding`
+ * setting (SubsidyRequestCustomerConfiguration) are on.
  */
-export const selectIsMultiPlanFundingEnabled = (state: PortalConfigurationState): boolean => (
-  state?.portalConfiguration?.enterpriseFeatures?.[MULTI_PLAN_FUNDING_FEATURE_FLAG] === true
-);
-
 const useIsMultiPlanFundingEnabled = (): boolean => {
-  const isEnabledForCustomer = useSelector(selectIsMultiPlanFundingEnabled);
-  // TEMPORARY (ENT-12457): the LMS waffle flag that drives the customer flag is not on stage yet
-  // (openedx/edx-enterprise#2771), so the env/query-param override unblocks QA. Drop the fallback once it ships.
-  return isEnabledForCustomer || features.MULTI_PLAN_FUNDING;
+  const { subsidyRequestConfiguration } = useContext(SubsidyRequestsContext) || {};
+  return subsidyRequestConfiguration?.enableMultiPlanFunding === true;
 };
 
 export default useIsMultiPlanFundingEnabled;

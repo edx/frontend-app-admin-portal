@@ -35,7 +35,7 @@ import {
 import { TOUR_TARGETS } from './constants';
 import useFetchCompletedOnboardingFlows from './AdminOnboardingTours/data/useFetchCompletedOnboardingFlows';
 import { configuration, features } from '../../config';
-import { useIsMultiPlanFundingOptInVisible } from '../settings/SettingsMultiPlanFundingTab/data/hooks';
+import { useIsMultiPlanFundingEnabled } from '../learner-credit-management/data';
 import TourCompleteModal from './TourCompleteModal';
 import { EnterpriseSubsidiesContext } from '../EnterpriseSubsidiesContext';
 import { EnterpriseAppContext } from '../EnterpriseApp/EnterpriseAppContextProvider';
@@ -86,7 +86,7 @@ const TourCollapsible: FC<Props> = (
   const { canManageLearnerCredit } = useContext(EnterpriseSubsidiesContext);
   const { isLoadingCustomerAgreement, customerAgreement } = useContext(EnterpriseSubsidiesContext);
   const { enterpriseCuration: { enterpriseCuration } } = useContext(EnterpriseAppContext);
-  const isMultiPlanFundingVisible = useIsMultiPlanFundingOptInVisible();
+  const isMultiPlanFundingVisible = useIsMultiPlanFundingEnabled();
   const isEdxStaff = getAuthenticatedUser()?.administrator;
   const [hasBudgetGroup, setHasBudgetGroup] = useState(false);
 

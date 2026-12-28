@@ -1082,10 +1082,17 @@ describe('transformUtilizationTableSubsidyTransactionResults (multi-plan split f
     parentContentKey: 'edX+Course',
   };
 
-  it('passes through splitFunding when present', () => {
+  it('passes through splitFunding and the approval details when present', () => {
     const splitFunding = { totalQuantity: 190000, legs: [] };
-    const [result] = transformUtilizationTableSubsidyTransactionResults([{ ...baseTransaction, splitFunding }]);
+    const [result] = transformUtilizationTableSubsidyTransactionResults([{
+      ...baseTransaction,
+      splitFunding,
+      approvedBy: 'admin@example.com',
+      approvedOn: '2026-09-14T10:00:00Z',
+    }]);
     expect(result.splitFunding).toEqual(splitFunding);
+    expect(result.approvedBy).toEqual('admin@example.com');
+    expect(result.approvedOn).toEqual('2026-09-14T10:00:00Z');
   });
 
   it.each([undefined, null])('defaults splitFunding to null for single-budget rows (%s)', (splitFunding) => {
