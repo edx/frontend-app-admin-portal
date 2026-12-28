@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { act, render } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
 import { sendEnterpriseTrackEvent } from '@2uinc/frontend-enterprise-utils';
 
 import { axe } from 'jest-axe';
@@ -64,6 +65,11 @@ jest.mock('../../../learner-credit-management/data', () => ({
   useSubsidyAccessPolicy: jest.fn(),
 }));
 
+jest.mock('../../../settings/SettingsMultiPlanFundingTab/data/hooks', () => ({
+  ...jest.requireActual('../../../settings/SettingsMultiPlanFundingTab/data/hooks'),
+  useMultiPlanFundingPlans: jest.fn(() => ({ data: undefined })),
+}));
+
 jest.mock('../../../EnterpriseSubsidiesContext/data/hooks', () => ({
   useEnterpriseBudgets: jest.fn(),
   useCustomerAgreement: jest.fn(),
@@ -81,11 +87,13 @@ jest.mock('@edx/frontend-platform/i18n', () => ({
 }));
 
 const wrapper = ({ children }) => (
-  <SubsidyRequestsContext.Provider value={requestsDisabled}>
-    <QueryClientProvider client={queryClient()}>
-      {children}
-    </QueryClientProvider>
-  </SubsidyRequestsContext.Provider>
+  <MemoryRouter>
+    <SubsidyRequestsContext.Provider value={requestsDisabled}>
+      <QueryClientProvider client={queryClient()}>
+        {children}
+      </QueryClientProvider>
+    </SubsidyRequestsContext.Provider>
+  </MemoryRouter>
 );
 
 const mockOnClose = jest.fn();
