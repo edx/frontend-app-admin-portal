@@ -30,14 +30,6 @@ export const accessibilitySettings: RunOptions = {
     // aria-valid-attr-value rule fires on those invisible sentinel elements,
     // not on any application-authored markup. Suppress globally.
     'aria-valid-attr-value': { enabled: false },
-    // Paragon <Breadcrumb> renders its separator as `<li role="presentation">`
-    // between crumb items (@openedx/paragon/dist/Breadcrumb/index.js). The `list`
-    // rule flags that `<li>` as a disallowed direct child of the surrounding
-    // `<ol>` once its role is overridden, even though `role="presentation"` on a
-    // decorative list item is a valid, common pattern. This is a Paragon library
-    // bug, not application-authored markup (found while testing ENT-12582's
-    // multi-plan funding plan page, which uses <Breadcrumb>). Suppress globally.
-    list: { enabled: false },
   },
 };
 

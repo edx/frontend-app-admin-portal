@@ -60,6 +60,13 @@ const assignmentPolicy = makePolicy({
   policy_type: 'AssignedLearnerCreditAccessPolicy',
 });
 
+// Paragon <Breadcrumb> renders its separator as `<li role="presentation">`, which trips axe's `list` rule
+// (@openedx/paragon/dist/Breadcrumb/index.js). Only `<MultiPlanFundingPlanPage />` renders a <Breadcrumb>.
+const planPageAxeSettings = {
+  ...accessibilitySettings,
+  rules: { ...accessibilitySettings.rules, list: { enabled: false } },
+};
+
 // Lets a test end the tour part-way, as `ProductTours` does by clearing the preview.
 const tourPreviewControls = {};
 const TestTourPreview = ({ initialPreview, children }) => { // eslint-disable-line react/prop-types
@@ -132,18 +139,19 @@ describe('<SettingsMultiPlanFundingTab />', () => {
 
   it('shows an empty state when the customer has no active learner credit plans', async () => {
     EnterpriseAccessApiService.listSubsidyAccessPolicies.mockResolvedValue({ data: { results: [] } });
-    renderTab();
+    const { container } = renderTab();
 
     expect(await screen.findByText('No active learner credit plans found.')).toBeInTheDocument();
     expect(screen.queryByTestId('data-table-spinner')).not.toBeInTheDocument();
     expect(screen.queryByText(/We couldn’t load your learner credit plans/)).not.toBeInTheDocument();
+    expect(await axe(container, accessibilitySettings)).toHaveNoViolations();
   });
 
   it('lists plans with their pool status and links to their funding settings', async () => {
     EnterpriseAccessApiService.listSubsidyAccessPolicies.mockResolvedValue({
       data: { results: [makePolicy(), inPoolPolicy, assignmentPolicy] },
     });
-    renderTab();
+    const { container } = renderTab();
 
     expect(await screen.findByText('Lakshy Team BNR')).toBeInTheDocument();
     expect(EnterpriseAccessApiService.listSubsidyAccessPolicies).toHaveBeenCalledWith(enterpriseId, { page: 1 });
@@ -165,6 +173,7 @@ describe('<SettingsMultiPlanFundingTab />', () => {
       'href',
       `/${enterpriseSlug}/admin/learner-credit/a1b2c3d4-0000-4000-8000-000000000001`,
     );
+    expect(await axe(container, accessibilitySettings)).toHaveNoViolations();
   });
 
   it('shows the help center link, opening in a new tab', async () => {
@@ -186,33 +195,8 @@ describe('<SettingsMultiPlanFundingTab />', () => {
 
   it('shows an error when plans fail to load', async () => {
     EnterpriseAccessApiService.listSubsidyAccessPolicies.mockRejectedValue(new Error('boom'));
-    renderTab();
+    const { container } = renderTab();
     expect(await screen.findByText(/We couldn’t load your learner credit plans/)).toBeInTheDocument();
-  });
-
-  it('has no accessibility violations with plans listed', async () => {
-    EnterpriseAccessApiService.listSubsidyAccessPolicies.mockResolvedValue({
-      data: { results: [makePolicy(), inPoolPolicy, assignmentPolicy] },
-    });
-    const { container } = renderTab();
-    await screen.findByText('Lakshy Team BNR');
-
-    expect(await axe(container, accessibilitySettings)).toHaveNoViolations();
-  });
-
-  it('has no accessibility violations in the empty state', async () => {
-    EnterpriseAccessApiService.listSubsidyAccessPolicies.mockResolvedValue({ data: { results: [] } });
-    const { container } = renderTab();
-    await screen.findByText('No active learner credit plans found.');
-
-    expect(await axe(container, accessibilitySettings)).toHaveNoViolations();
-  });
-
-  it('has no accessibility violations in the error state', async () => {
-    EnterpriseAccessApiService.listSubsidyAccessPolicies.mockRejectedValue(new Error('boom'));
-    const { container } = renderTab();
-    await screen.findByText(/We couldn’t load your learner credit plans/);
-
     expect(await axe(container, accessibilitySettings)).toHaveNoViolations();
   });
 });
@@ -290,7 +274,7 @@ describe('<MultiPlanFundingPlanPage />', () => {
 
   it('renders plan details, breadcrumbs and the funding settings switch', async () => {
     EnterpriseAccessApiService.retrieveSubsidyAccessPolicy.mockResolvedValue({ data: makePolicy() });
-    renderPage();
+    const { container } = renderPage();
 
     expect(await screen.findByRole('heading', { name: 'Lakshy Team BNR' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Plans' })).toHaveAttribute(
@@ -305,6 +289,7 @@ describe('<MultiPlanFundingPlanPage />', () => {
     expect(screen.getByRole('button', { name: 'Save Changes' })).toBeDisabled();
     // "How it works" only shows once the plan is in the pool.
     expect(screen.queryByText('How it works')).not.toBeInTheDocument();
+    expect(await axe(container, planPageAxeSettings)).toHaveNoViolations();
   });
 
   it('asks for confirmation before adding the plan to the pool, then saves and shows a toast', async () => {
@@ -318,7 +303,7 @@ describe('<MultiPlanFundingPlanPage />', () => {
       });
       return { data: makePolicy({ is_multi_plan_eligible: true }) };
     });
-    renderPage();
+    const { container } = renderPage();
 
     await user.click(await screen.findByRole('switch', { name: /Add this plan to the shared pool/ }));
     await user.click(screen.getByRole('button', { name: 'Save Changes' }));
@@ -326,6 +311,7 @@ describe('<MultiPlanFundingPlanPage />', () => {
     const modal = await screen.findByRole('dialog', { name: 'Add this plan to the multi-plan pool?' });
     expect(within(modal).getByText(/If your Lakshy Team BNR balance isn’t enough/)).toBeInTheDocument();
     expect(EnterpriseAccessApiService.updateSubsidyAccessPolicyMultiPlanFunding).not.toHaveBeenCalled();
+    expect(await axe(container, planPageAxeSettings)).toHaveNoViolations();
 
     await user.click(within(modal).getByRole('button', { name: 'Enable' }));
 
@@ -448,41 +434,12 @@ describe('<MultiPlanFundingPlanPage />', () => {
     EnterpriseAccessApiService.retrieveSubsidyAccessPolicy.mockResolvedValue({
       data: makePolicy({ policy_type: 'AssignedLearnerCreditAccessPolicy' }),
     });
-    renderPage();
+    const { container } = renderPage();
 
     expect(await screen.findByText(/This plan can’t join the shared pool/)).toBeInTheDocument();
     expect(screen.queryByRole('switch')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save Changes' })).not.toBeInTheDocument();
-  });
-
-  it('has no accessibility violations with the funding switch shown', async () => {
-    EnterpriseAccessApiService.retrieveSubsidyAccessPolicy.mockResolvedValue({ data: makePolicy() });
-    const { container } = renderPage();
-    await screen.findByRole('switch', { name: /Add this plan to the shared pool/ });
-
-    expect(await axe(container, accessibilitySettings)).toHaveNoViolations();
-  });
-
-  it('has no accessibility violations for an ineligible plan', async () => {
-    EnterpriseAccessApiService.retrieveSubsidyAccessPolicy.mockResolvedValue({
-      data: makePolicy({ policy_type: 'AssignedLearnerCreditAccessPolicy' }),
-    });
-    const { container } = renderPage();
-    await screen.findByText(/This plan can’t join the shared pool/);
-
-    expect(await axe(container, accessibilitySettings)).toHaveNoViolations();
-  });
-
-  it('has no accessibility violations while the confirmation dialog is open', async () => {
-    const user = userEvent.setup();
-    EnterpriseAccessApiService.retrieveSubsidyAccessPolicy.mockResolvedValue({ data: makePolicy() });
-    const { container } = renderPage();
-
-    await user.click(await screen.findByRole('switch', { name: /Add this plan to the shared pool/ }));
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
-    await screen.findByRole('dialog', { name: 'Add this plan to the multi-plan pool?' });
-
-    expect(await axe(container, accessibilitySettings)).toHaveNoViolations();
+    expect(await axe(container, planPageAxeSettings)).toHaveNoViolations();
   });
 
   describe('admin tour preview', () => {
