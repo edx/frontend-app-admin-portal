@@ -37,7 +37,9 @@ const PlanDetailsCard = ({ plan, policy }) => {
     <Card className="mb-4">
       <Card.Section>
         <Stack direction="horizontal" className="justify-content-between align-items-start mb-3">
-          <h2 className="h3 mb-0">{plan.name}</h2>
+          {/* h3, not h2: BudgetDetail (below) renders its own h4 ("Available"/"Spent"), so this must stay one
+              level above it to keep the heading order valid (axe `heading-order`). */}
+          <h3 className="h3 mb-0">{plan.name}</h3>
           <Badge variant={badgeVariant}>{status}</Badge>
         </Stack>
         <p className="mb-1"><FormattedMessage {...messages.planDetails} /></p>

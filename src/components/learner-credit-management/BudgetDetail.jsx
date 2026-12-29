@@ -37,7 +37,18 @@ const BudgetDetail = ({
         </span>
       </Stack>
       <Stack gap={2} className="mt-3">
-        <ProgressBar now={currentProgressBarLimit} variant="info" />
+        {/* The accessible name has to go on the inner `role="progressbar"` element, which Paragon/react-bootstrap's
+            top-level <ProgressBar> never forwards extra props to (anything besides a few known props lands on the
+            outer, role-less wrapper div instead). react-bootstrap's documented "stacked" composition is the only
+            way to reach that inner element, even with a single bar. */}
+        <ProgressBar>
+          <ProgressBar
+            isChild
+            now={currentProgressBarLimit}
+            variant="info"
+            aria-label={`${formatPrice(available)} available of ${formatPrice(limit)} limit`}
+          />
+        </ProgressBar>
         <span className="ml-auto small text-monospace" data-testid="budget-detail-limit">
           {formatPrice(limit)} limit
         </span>
