@@ -20,7 +20,7 @@ import EditHighlightsFlow from './EditHighlightsFlow';
 import LearnerProgressFlow from './LearnerProgressFlow';
 import AnalyticsV2Flow from './AnalyticsV2Flow';
 import OrganizeLearnersFlow from './OrganizeLearnersFlow';
-import MultiPlanFundingSettingsFlow from './MultiPlanFundingSettingsFlow';
+import useMultiPlanFundingSettingsFlow from './MultiPlanFundingSettingsFlow';
 import SetUpPreferencesFlow from './SetUpPreferencesFlow';
 import { TOUR_TARGETS } from '../../constants';
 import useFetchCompletedOnboardingFlows from '../data/useFetchCompletedOnboardingFlows';
@@ -108,8 +108,15 @@ const AdminOnboardingTour = (
     setCurrentStep,
     targetSelector,
   });
-  const multiPlanFundingSettingsFlow = MultiPlanFundingSettingsFlow({
-    handleAdvanceTour, handleBackTour, handleEndTour,
+  const multiPlanFundingSettingsFlow = useMultiPlanFundingSettingsFlow({
+    currentStep,
+    enterpriseId,
+    enterpriseSlug,
+    handleAdvanceTour,
+    handleBackTour,
+    handleEndTour,
+    setCurrentStep,
+    targetSelector,
   });
   const setUpPreferencesFlow = SetUpPreferencesFlow({ handleEndTour });
   const editHighlightsFlow = EditHighlightsFlow({

@@ -49,6 +49,7 @@ import {
 } from './AdminOnboardingTours/constants';
 import { ROUTE_NAMES } from '../EnterpriseApp/data/constants';
 import { MULTI_PLAN_FUNDING_TAB } from '../settings/SettingsMultiPlanFundingTab/constants';
+import { useMultiPlanFundingTourPreview } from '../settings/SettingsMultiPlanFundingTab/data/tourPreview';
 import OnboardingWelcomeModal from './AdminOnboardingTours/OnboardingWelcomeModal';
 import useHydrateAdminOnboardingData from './AdminOnboardingTours/data/useHydrateAdminOnboardingData';
 
@@ -72,6 +73,7 @@ const ProductTours = ({
   const [isAdminTourOpen, setIsAdminTourOpen] = useState(true);
   const [selectedTourTarget, setSelectedTourTarget] = useState(null);
   const [showCollapsible, setShowCollapsible] = useState(!onboardingTourCompleted && !onboardingTourDismissed);
+  const { setPreview: setMultiPlanFundingTourPreview } = useMultiPlanFundingTourPreview();
 
   const enabledFeatures = {
     [BROWSE_AND_REQUEST_TOUR_COOKIE_NAME]: useBrowseAndRequestTour(enableLearnerPortal),
@@ -133,6 +135,7 @@ const ProductTours = ({
     setShowCollapsible(true);
     setIsAdminTourOpen(false);
     setSelectedTourTarget(null);
+    setMultiPlanFundingTourPreview(null);
   };
 
   return (

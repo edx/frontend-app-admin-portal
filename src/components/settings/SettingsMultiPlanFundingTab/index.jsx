@@ -10,7 +10,6 @@ import { useMultiPlanFundingPlans } from './data/hooks';
 import MultiPlanFundingHelpLink from '../../learner-credit-management/MultiPlanFundingHelpLink';
 import MultiPlanPoolStatusBadge from './MultiPlanPoolStatusBadge';
 import { getBudgetDetailPath, getMultiPlanFundingPlanPath } from './constants';
-import { MULTI_PLAN_FUNDING_SETTINGS_TARGETS } from '../../ProductTours/AdminOnboardingTours/constants';
 import messages from './messages';
 
 const planRowPropType = PropTypes.shape({
@@ -54,7 +53,6 @@ const FundingSettingsCell = ({ row }) => {
       to={row.original.fundingSettingsPath}
       variant="outline-primary"
       size="sm"
-      id={row.index === 0 ? MULTI_PLAN_FUNDING_SETTINGS_TARGETS.FIRST_ACTION : undefined}
       aria-label={intl.formatMessage(messages.fundingSettingsButtonAriaLabel, { planName: row.original.name })}
     >
       <FormattedMessage {...messages.fundingSettingsButton} />
@@ -79,7 +77,7 @@ const SettingsMultiPlanFundingTab = ({ enterpriseId, enterpriseSlug }) => {
 
   return (
     <section>
-      <p id={MULTI_PLAN_FUNDING_SETTINGS_TARGETS.TAB_DESCRIPTION} className="mb-2">
+      <p className="mb-2">
         <FormattedMessage {...messages.tabDescription} />
       </p>
       <p className="mb-4">
@@ -90,55 +88,49 @@ const SettingsMultiPlanFundingTab = ({ enterpriseId, enterpriseSlug }) => {
           <FormattedMessage {...messages.loadError} />
         </Alert>
       ) : (
-        <div id={MULTI_PLAN_FUNDING_SETTINGS_TARGETS.PLANS_TABLE}>
-          <DataTable
-            isLoading={isLoading}
-            itemCount={rows.length}
-            data={rows}
-            isSortable
-            columns={[
-              {
-                Header: intl.formatMessage(messages.plansColumn),
-                accessor: 'name',
-                Cell: PlanNameCell,
-                disableSortBy: true,
-              },
-              {
-                Header: intl.formatMessage(messages.balanceColumn),
-                accessor: 'balance',
-                Cell: BalanceCell,
-              },
-              {
-                Header: (
-                  <span id={MULTI_PLAN_FUNDING_SETTINGS_TARGETS.POOL_STATUS_HEADER}>
-                    {intl.formatMessage(messages.drawDownColumn)}
-                  </span>
-                ),
-                accessor: 'isMultiPlanEligible',
-                Cell: PoolStatusCell,
-                // react-table's default `alphanumeric` comparator stringifies booleans to '', which would leave
-                // the column unsorted; `basic` compares them directly so plans group by pool membership.
-                sortType: 'basic',
-              },
-              {
-                Header: intl.formatMessage(messages.expiresColumn),
-                accessor: 'expires',
-                Cell: ExpiresCell,
-              },
-            ]}
-            additionalColumns={[
-              {
-                id: 'actions',
-                Header: <span className="sr-only">{intl.formatMessage(messages.actionsColumn)}</span>,
-                disableSortBy: true,
-                Cell: FundingSettingsCell,
-              },
-            ]}
-          >
-            <DataTable.Table />
-            <DataTable.EmptyTable content={intl.formatMessage(messages.emptyState)} />
-          </DataTable>
-        </div>
+        <DataTable
+          isLoading={isLoading}
+          itemCount={rows.length}
+          data={rows}
+          isSortable
+          columns={[
+            {
+              Header: intl.formatMessage(messages.plansColumn),
+              accessor: 'name',
+              Cell: PlanNameCell,
+              disableSortBy: true,
+            },
+            {
+              Header: intl.formatMessage(messages.balanceColumn),
+              accessor: 'balance',
+              Cell: BalanceCell,
+            },
+            {
+              Header: intl.formatMessage(messages.drawDownColumn),
+              accessor: 'isMultiPlanEligible',
+              Cell: PoolStatusCell,
+              // react-table's default `alphanumeric` comparator stringifies booleans to '', which would leave
+              // the column unsorted; `basic` compares them directly so plans group by pool membership.
+              sortType: 'basic',
+            },
+            {
+              Header: intl.formatMessage(messages.expiresColumn),
+              accessor: 'expires',
+              Cell: ExpiresCell,
+            },
+          ]}
+          additionalColumns={[
+            {
+              id: 'actions',
+              Header: <span className="sr-only">{intl.formatMessage(messages.actionsColumn)}</span>,
+              disableSortBy: true,
+              Cell: FundingSettingsCell,
+            },
+          ]}
+        >
+          <DataTable.Table />
+          <DataTable.EmptyTable content={intl.formatMessage(messages.emptyState)} />
+        </DataTable>
       )}
     </section>
   );

@@ -32,6 +32,7 @@ import portalAppearanceTour from '../portalAppearanceTour';
 import highlightsTour from '../highlightsTour';
 import { ADMIN_TOUR_EVENT_NAMES, ONBOARDING_WELCOME_MODAL_COOKIE_NAME } from '../AdminOnboardingTours/constants';
 import { MULTI_PLAN_FUNDING_TAB } from '../../settings/SettingsMultiPlanFundingTab/constants';
+import { MultiPlanFundingTourPreviewContext } from '../../settings/SettingsMultiPlanFundingTab/data/tourPreview';
 import { EnterpriseAppContext } from '../../EnterpriseApp/EnterpriseAppContextProvider';
 import { ROUTE_NAMES } from '../../EnterpriseApp/data/constants';
 import { ACCESS_TAB } from '../../settings/data/constants';
@@ -500,6 +501,21 @@ describe('<ProductTours/>', () => {
         expect(screen.queryByTestId('mock-admin-onboarding-tours')).toBeNull();
         expect(screen.getByText('Quick Start Guide')).toBeTruthy();
       });
+    });
+
+    it('clears any multi-plan funding tour preview when the tour closes', async () => {
+      const setPreview = jest.fn();
+      global.localStorage.setItem(ONBOARDING_WELCOME_MODAL_COOKIE_NAME, 'true');
+      render(
+        <MultiPlanFundingTourPreviewContext.Provider value={{ preview: null, setPreview }}>
+          <ToursWithContext />
+        </MultiPlanFundingTourPreviewContext.Provider>,
+      );
+
+      userEvent.click(await screen.findByText('Track learner progress'));
+      userEvent.click(await screen.findByTestId('close-admin-tour'));
+
+      await waitFor(() => expect(setPreview).toHaveBeenCalledWith(null));
     });
 
     describe('with onboarding disabled', () => {

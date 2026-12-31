@@ -4,6 +4,7 @@ import { AppContext } from '@edx/frontend-platform/react';
 
 import { EnterpriseSubsidiesContext, useEnterpriseSubsidiesContext } from '../EnterpriseSubsidiesContext';
 import { SubsidyRequestsContext, useSubsidyRequestsContext } from '../subsidy-requests/SubsidyRequestsContext';
+import { MultiPlanFundingTourPreviewProvider } from '../settings/SettingsMultiPlanFundingTab/data/tourPreview';
 import {
   useEnterpriseCurationContext,
   useUpdateActiveEnterpriseForUser,
@@ -114,7 +115,9 @@ const EnterpriseAppContextProvider: React.FC<EnterpriseAppContextProviderProps> 
       {/* [tech debt] consolidate EnterpriseSubsidiesContext and SubsidyRequestsContext into EnterpriseAppContext */}
       <EnterpriseSubsidiesContext.Provider value={enterpriseSubsidiesContext}>
         <SubsidyRequestsContext.Provider value={subsidyRequestsContext}>
-          {children}
+          <MultiPlanFundingTourPreviewProvider>
+            {children}
+          </MultiPlanFundingTourPreviewProvider>
         </SubsidyRequestsContext.Provider>
       </EnterpriseSubsidiesContext.Provider>
     </EnterpriseAppContext.Provider>
