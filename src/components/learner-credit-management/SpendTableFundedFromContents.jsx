@@ -50,6 +50,8 @@ const SpendTableFundedFrom = ({ row }) => {
           isOpen={isModalOpen}
           onClose={closeModal}
           fundedOn={row.original.enrollmentDate}
+          approvedBy={row.original.approvedBy}
+          approvedOn={row.original.approvedOn}
           breakdown={breakdown}
         />
       )}
@@ -62,6 +64,8 @@ SpendTableFundedFrom.propTypes = {
     original: PropTypes.shape({
       courseTitle: PropTypes.string,
       enrollmentDate: PropTypes.string,
+      approvedBy: PropTypes.string,
+      approvedOn: PropTypes.string,
       splitFunding: PropTypes.shape({
         totalQuantity: PropTypes.number,
         legs: PropTypes.arrayOf(PropTypes.shape({

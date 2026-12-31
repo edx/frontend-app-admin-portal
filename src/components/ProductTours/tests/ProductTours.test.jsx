@@ -460,7 +460,6 @@ describe('<ProductTours/>', () => {
       {
         step: 'Fund enrollments across plans',
         path: `${ROUTE_NAMES.settings}/${MULTI_PLAN_FUNDING_TAB}`,
-        storeOptions: { enterpriseFeatures: { enterpriseMultiPlanFundingEnabled: true } },
         props: { enableMultiPlanFunding: true },
       },
     ])('navigates to $path when the "$step" step is selected', async ({
@@ -480,8 +479,7 @@ describe('<ProductTours/>', () => {
 
     it('hides the "Fund enrollments across plans" step when its flow UUID is not configured', async () => {
       global.localStorage.setItem(ONBOARDING_WELCOME_MODAL_COOKIE_NAME, 'true');
-      const store = makeStore({ enterpriseFeatures: { enterpriseMultiPlanFundingEnabled: true } });
-      render(<ToursWithContext store={store} enableMultiPlanFunding />);
+      render(<ToursWithContext enableMultiPlanFunding />);
       await screen.findByText('Set up preferences');
       expect(screen.queryByText('Fund enrollments across plans')).toBeNull();
     });

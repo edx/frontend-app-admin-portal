@@ -4,7 +4,7 @@ import { TourStep } from '../../types';
 import { TOUR_TARGETS } from '../../constants';
 import { ADMIN_TOUR_EVENT_NAMES } from '../constants';
 import { configuration } from '../../../../config';
-import { useIsMultiPlanFundingOptInVisible } from '../../../settings/SettingsMultiPlanFundingTab/data/hooks';
+import { useIsMultiPlanFundingEnabled } from '../../../learner-credit-management/data';
 
 interface CreateTourFlowsProps {
   handleEndTour: (endEventName: string, flowUuid?: string) => void;
@@ -14,12 +14,10 @@ const SetUpPreferencesFlow = ({
   handleEndTour,
 }: CreateTourFlowsProps): Array<TourStep> => {
   const intl = useIntl();
-  const isMultiPlanFundingOptInVisible = useIsMultiPlanFundingOptInVisible();
-
   // Multi-plan learner credit (ENT-12446): the existing step also mentions the "Multi-plan funding" settings tab.
   // This step points at the Settings sidebar link, so it usually renders from another page, before the tab is in
-  // the DOM. `useIsMultiPlanFundingOptInVisible` is the same condition `SettingsTabs` renders the tab on.
-  const showMultiPlanFundingCopy = isMultiPlanFundingOptInVisible;
+  // the DOM. `useIsMultiPlanFundingEnabled` is the same condition `SettingsTabs` renders the tab on.
+  const showMultiPlanFundingCopy = useIsMultiPlanFundingEnabled();
 
   return [
     {
